@@ -199,6 +199,7 @@ Measured in the final verification run (11 Dec 2026, macOS 26.6.2 on Apple Silic
 | Browser workflows (Playwright, local Chrome; desktop and phone viewports) | 7 passed, 1 skipped (the screenshot capture, which runs only with `SCREENSHOT_DIR`); same result against the Docker Compose console |
 | Postman collection via Newman, local API and Docker API | 62 requests, 99 assertions, 0 failed (both) |
 | OpenAPI specification | generated from the implementation (28 paths) and validated |
+| GitHub Actions (Ubuntu, Node 24, PostgreSQL 17 service): backend, console, browser and container-build jobs | all four passed: [run 48766449819](https://github.com/MOHIT-vp/loan-account-ledger-service/actions/runs/48766449819), commit `f93d586` |
 
 What the backend tests cover:
 - **Money and schedules:** EMI textbook value, flat totals, zero-interest loans, ROUND_HALF_UP, final-instalment adjustment, a 300-loan randomised amortisation property, month-end and leap-year due dates, IST date boundaries, Actual/365 charges, ₹0.01 and 10^15-paise extremes.

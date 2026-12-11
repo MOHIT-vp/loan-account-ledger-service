@@ -62,4 +62,4 @@ Full detail is in `reports/replay-report.md`. The pre-upgrade baseline is kept i
 | Refused requests audited; login rate limit; request-id sanitising; security headers | `src/auth/*`, `src/common/request-context.ts`, `src/app.setup.ts`; `docs/security-review.md` | Met (`security.e2e`, `auth-audit.e2e`, Postman folder 5) |
 | Reporting: portfolio summary, overdue instalments, search | `src/reports/*`, `GET /loans?search=`, `GET /repayments` filters | Met (`reports.e2e`) |
 | Operations console | `frontend/` | Met (59 Vitest tests, 7 Playwright workflows, screenshots in `docs/screenshots/`) |
-| CI pipeline | `.github/workflows/ci.yml` | Written; **not executed** on GitHub (nothing was pushed) |
+| CI pipeline | `.github/workflows/ci.yml`, `scripts/ci-env.sh` | **Met**: GitHub Actions run 48766449819 (commit `f93d586`) passed all four jobs: backend, console, browser, containers. See FINAL_VERIFICATION_REPORT.md §2 "GitHub Actions" |
