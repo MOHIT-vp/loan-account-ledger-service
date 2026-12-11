@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.test
+.env.replay
+*.log
+.DS_Store
+tmp/
+submission/
+*.zip
+
+# coverage HTML/lcov output (summary is committed in reports/coverage-summary.txt)
+reports/coverage/
+reports/coverage-frontend/

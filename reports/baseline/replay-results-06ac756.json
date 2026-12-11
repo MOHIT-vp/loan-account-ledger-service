@@ -1,0 +1,401 @@
+{
+  "generatedAt": "2026-12-11T02:16:15.520Z",
+  "database": "loan_ledger_replay_20261211021545",
+  "dataset": {
+    "file": "data/synthetic-dataset.json",
+    "seed": 20261211,
+    "generatedFor": "synthetic replay; all names, phones and ids are invented",
+    "simulationEnd": "2026-07-31",
+    "borrowers": 200,
+    "loans": 200,
+    "loansByProduct": {
+      "WEEKLY_GROUP": 80,
+      "MONTHLY_EMI": 60,
+      "FLAT_RATE": 60
+    },
+    "loansByProfile": {
+      "ON_TIME_CLOSER": 25,
+      "REGULAR": 100,
+      "DELINQUENT": 75
+    },
+    "totalDeliveries": 5000,
+    "uniqueEvents": 4500,
+    "duplicateDeliveries": 500,
+    "delayedUniqueEvents": 500,
+    "expectedOutOfOrderUniqueEvents": 459,
+    "totalUniqueAmountPaise": "1085416954"
+  },
+  "counts": {
+    "borrowers": 200,
+    "loanProducts": 3,
+    "loans": 200,
+    "loansByStatus": {
+      "ACTIVE": 174,
+      "CLOSED": 26
+    },
+    "totalDeliveries": 5000,
+    "uniqueRepaymentsPosted": 4500,
+    "duplicateDeliveriesHandled": 500,
+    "duplicateBreakdown": {
+      "idempotentReplaySameKey": 500,
+      "duplicateEventDifferentKey": 0
+    },
+    "outOfOrderUniqueEventsDetected": 459,
+    "outOfOrderExpectedByGenerator": 459,
+    "failedOrRejectedDeliveries": 0,
+    "failures": [],
+    "transportRetries": 0
+  },
+  "ledger": {
+    "totalDebitsPaise": "3223242120",
+    "totalCreditsPaise": "3223242120",
+    "differencePaise": "0",
+    "journalTransactions": 8957,
+    "ledgerEntries": 27463,
+    "unbalancedJournalTransactions": 0,
+    "transactionsWithFewerThanTwoEntries": 0,
+    "accounts": [
+      {
+        "code": "CASH_BANK",
+        "name": "Cash / Bank",
+        "type": "ASSET",
+        "normalBalance": "DEBIT",
+        "debitsPaise": "1085416954",
+        "creditsPaise": "1987300000",
+        "balancePaise": "-901883046"
+      },
+      {
+        "code": "INTEREST_INCOME",
+        "name": "Contractual interest income",
+        "type": "INCOME",
+        "normalBalance": "CREDIT",
+        "debitsPaise": "0",
+        "creditsPaise": "125120471",
+        "balancePaise": "125120471"
+      },
+      {
+        "code": "INTEREST_RECEIVABLE",
+        "name": "Interest receivable (contractual + overdue)",
+        "type": "ASSET",
+        "normalBalance": "DEBIT",
+        "debitsPaise": "135707361",
+        "creditsPaise": "113425244",
+        "balancePaise": "22282117"
+      },
+      {
+        "code": "LOAN_PRINCIPAL_RECEIVABLE",
+        "name": "Loan principal receivable",
+        "type": "ASSET",
+        "normalBalance": "DEBIT",
+        "debitsPaise": "1987300000",
+        "creditsPaise": "964044421",
+        "balancePaise": "1023255579"
+      },
+      {
+        "code": "OVERDUE_INTEREST_INCOME",
+        "name": "Overdue interest income",
+        "type": "INCOME",
+        "normalBalance": "CREDIT",
+        "debitsPaise": "0",
+        "creditsPaise": "10586890",
+        "balancePaise": "10586890"
+      },
+      {
+        "code": "PENALTY_INCOME",
+        "name": "Penalty income",
+        "type": "INCOME",
+        "normalBalance": "CREDIT",
+        "debitsPaise": "0",
+        "creditsPaise": "14817805",
+        "balancePaise": "14817805"
+      },
+      {
+        "code": "PENALTY_RECEIVABLE",
+        "name": "Penalty receivable",
+        "type": "ASSET",
+        "normalBalance": "DEBIT",
+        "debitsPaise": "14817805",
+        "creditsPaise": "7947289",
+        "balancePaise": "6870516"
+      }
+    ],
+    "transactionsByType": {
+      "ACCRUAL": 3173,
+      "INTEREST_RECOGNITION": 1084,
+      "DISBURSEMENT": 200,
+      "REPAYMENT": 4500
+    }
+  },
+  "loanReconciliation": {
+    "loansChecked": 200,
+    "loansReconciled": 200,
+    "loansWithMismatches": 0,
+    "mismatches": [],
+    "totals": {
+      "principalDisbursedPaise": "1987300000",
+      "repaidPaise": "1085416954",
+      "principalCollectedPaise": "964044421",
+      "contractualInterestCollectedPaise": "107764190",
+      "overdueInterestCollectedPaise": "5661054",
+      "penaltyCollectedPaise": "7947289",
+      "contractualInterestRecognisedPaise": "125120471",
+      "overdueInterestAccruedPaise": "10586890",
+      "penaltyAccruedPaise": "14817805",
+      "principalOutstandingPaise": "1023255579",
+      "interestReceivablePaise": "22282117",
+      "penaltyReceivablePaise": "6870516"
+    }
+  },
+  "accruals": {
+    "runs": 31,
+    "recordsByType": {
+      "OVERDUE_INTEREST": {
+        "records": 7748,
+        "amountPaise": "10586890"
+      },
+      "CONTRACTUAL_INTEREST": {
+        "records": 1982,
+        "amountPaise": "125120471"
+      },
+      "PENALTY": {
+        "records": 7115,
+        "amountPaise": "14817805"
+      }
+    },
+    "runDetails": [
+      {
+        "asOfDate": "2026-01-11",
+        "recordsCreated": 0,
+        "totalPaise": "0",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-01-18",
+        "recordsCreated": 5,
+        "totalPaise": "6971",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-01-25",
+        "recordsCreated": 17,
+        "totalPaise": "63182",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-02-01",
+        "recordsCreated": 38,
+        "totalPaise": "115740",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-02-08",
+        "recordsCreated": 80,
+        "totalPaise": "637177",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-02-15",
+        "recordsCreated": 142,
+        "totalPaise": "2901172",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-02-22",
+        "recordsCreated": 193,
+        "totalPaise": "2817230",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-03-01",
+        "recordsCreated": 243,
+        "totalPaise": "1916880",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-03-08",
+        "recordsCreated": 296,
+        "totalPaise": "1714645",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-03-15",
+        "recordsCreated": 361,
+        "totalPaise": "4246462",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-03-22",
+        "recordsCreated": 421,
+        "totalPaise": "4328346",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-03-29",
+        "recordsCreated": 453,
+        "totalPaise": "2765501",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-04-05",
+        "recordsCreated": 462,
+        "totalPaise": "1558892",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-04-12",
+        "recordsCreated": 518,
+        "totalPaise": "3902307",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-04-19",
+        "recordsCreated": 599,
+        "totalPaise": "4200961",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-04-26",
+        "recordsCreated": 607,
+        "totalPaise": "3414712",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-05-03",
+        "recordsCreated": 611,
+        "totalPaise": "1697335",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-05-10",
+        "recordsCreated": 649,
+        "totalPaise": "3231429",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-05-17",
+        "recordsCreated": 678,
+        "totalPaise": "5131559",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-05-24",
+        "recordsCreated": 717,
+        "totalPaise": "4085012",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-05-31",
+        "recordsCreated": 715,
+        "totalPaise": "2278922",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-06-07",
+        "recordsCreated": 713,
+        "totalPaise": "1946802",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-06-14",
+        "recordsCreated": 731,
+        "totalPaise": "4106449",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-06-21",
+        "recordsCreated": 769,
+        "totalPaise": "3196636",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-06-28",
+        "recordsCreated": 783,
+        "totalPaise": "3793987",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-07-05",
+        "recordsCreated": 766,
+        "totalPaise": "2097354",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-07-12",
+        "recordsCreated": 780,
+        "totalPaise": "3878499",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-07-19",
+        "recordsCreated": 819,
+        "totalPaise": "3542818",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-07-26",
+        "recordsCreated": 834,
+        "totalPaise": "3425210",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-08-02",
+        "recordsCreated": 850,
+        "totalPaise": "3036228",
+        "errorCount": 0
+      },
+      {
+        "asOfDate": "2026-08-04",
+        "recordsCreated": 839,
+        "totalPaise": "696439",
+        "errorCount": 0
+      }
+    ]
+  },
+  "independentSqlVerification": {
+    "pass": true,
+    "sqlChecks": {
+      "global_debits": "3223242120",
+      "global_credits": "3223242120",
+      "unbalanced_txns": "0",
+      "txns_lt2": "0",
+      "non_positive_entries": "0",
+      "repayments_without_journal": "0",
+      "repayments_alloc_mismatch": "0",
+      "overlapping_accruals": "0",
+      "duplicate_event_ids": "0",
+      "negative_receivables": "0"
+    }
+  },
+  "deliveryLog": {
+    "POSTED": 4500,
+    "IDEMPOTENT_REPLAY": 500
+  },
+  "auditLogRows": 8301,
+  "timing": {
+    "setupSeconds": 1.609,
+    "replaySeconds": 15.863,
+    "repaymentRequestSeconds": 8.123,
+    "accrualSeconds": 7.731,
+    "totalSeconds": 17.472,
+    "averageRepaymentThroughputPerSecond": 615.5,
+    "workers": 8
+  },
+  "checks": {
+    "classificationsSumTo5000": true,
+    "postedEqualsUniqueEvents": true,
+    "duplicatesHandledEqualsDuplicateDeliveries": true,
+    "everyDuplicateDeliveryWasNotPosted": true,
+    "noFailedDeliveries": true,
+    "dbRepaymentsEqualsPosted": true,
+    "dbDistinctEventIdsEqualsPosted": true,
+    "dbOutOfOrderEqualsHttpOutOfOrder": true,
+    "repaymentAmountEqualsDatasetUniqueAmount": true,
+    "deliveryLogMatches": true,
+    "globalLedgerBalanced": true,
+    "zeroUnbalancedJournals": true,
+    "allLoansReconciled": true,
+    "independentSqlVerificationPassed": true,
+    "noAccrualErrors": true
+  },
+  "allChecksPassed": true
+}

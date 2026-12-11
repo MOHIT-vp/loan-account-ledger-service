@@ -1,0 +1,1500 @@
+openapi: 3.0.0
+paths:
+  /api/v1/health:
+    get:
+      operationId: HealthController_health_v1
+      parameters: []
+      responses:
+        '200':
+          description: Service and database liveness
+      tags:
+        - health
+      summary: Liveness and database connectivity
+  /api/v1/audit-logs:
+    get:
+      operationId: AuditController_list_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: pageSize
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 200
+            default: 50
+            type: number
+        - name: entityType
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: entityId
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: actorId
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: action
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: actorRole
+          required: false
+          in: query
+          schema:
+            example: MANAGER
+            type: string
+      responses:
+        '200':
+          description: Paginated audit trail, newest first
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - audit
+      summary: Audit trail, including refused requests
+  /api/v1/auth/login:
+    post:
+      operationId: AuthController_login_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDto'
+      responses:
+        '200':
+          description: JWT access token and user profile
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'LOGIN_RATE_LIMITED: too many attempts; see the Retry-After header'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      tags:
+        - auth
+      summary: Sign in and receive a JWT (rate limited)
+  /api/v1/auth/me:
+    get:
+      operationId: AuthController_me_v1
+      parameters: []
+      responses:
+        '200':
+          description: The authenticated user
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - auth
+      summary: The signed-in user
+  /api/v1/ledger/accounts:
+    get:
+      operationId: LedgerController_accounts_v1
+      parameters: []
+      responses:
+        '200':
+          description: Chart of accounts
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - ledger
+      summary: Chart of accounts
+  /api/v1/ledger/transactions:
+    get:
+      operationId: LedgerController_transactions_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: pageSize
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 200
+            default: 50
+            type: number
+        - name: loanId
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: type
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - DISBURSEMENT
+              - REPAYMENT
+              - INTEREST_RECOGNITION
+              - ACCRUAL
+              - REVERSAL
+      responses:
+        '200':
+          description: Paginated journal transactions with their entries
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - ledger
+      summary: Journal transactions with entries
+  /api/v1/ledger/transactions/{id}:
+    get:
+      operationId: LedgerController_transaction_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: One journal transaction with entries
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: LEDGERTRANSACTION_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - ledger
+      summary: One journal transaction
+  /api/v1/ledger/entries:
+    get:
+      operationId: LedgerController_entries_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: pageSize
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 200
+            default: 50
+            type: number
+        - name: loanId
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: accountCode
+          required: false
+          in: query
+          schema:
+            example: CASH_BANK
+            type: string
+      responses:
+        '200':
+          description: Paginated ledger entries
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - ledger
+      summary: Ledger entries
+  /api/v1/ledger/trial-balance:
+    get:
+      operationId: LedgerController_trialBalance_v1
+      parameters: []
+      responses:
+        '200':
+          description: Per-account debits/credits, global balance and per-journal balance check
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - ledger
+      summary: Trial balance
+  /api/v1/ledger/reconciliation:
+    get:
+      operationId: LedgerController_reconciliation_v1
+      parameters:
+        - name: loanId
+          required: false
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Trial balance plus loan-level reconciliation of ledger vs repayments, allocations and accruals
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - ledger
+      summary: Global and per-loan reconciliation checks
+  /api/v1/loan-products:
+    get:
+      operationId: ProductsController_list_v1
+      parameters: []
+      responses:
+        '200':
+          description: All loan products (synthetic terms)
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - loan-products
+      summary: List loan products
+  /api/v1/loan-products/{idOrCode}:
+    get:
+      operationId: ProductsController_get_v1
+      parameters:
+        - name: idOrCode
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: One loan product by id or code
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: LOANPRODUCT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - loan-products
+      summary: One loan product by id or code
+  /api/v1/borrowers:
+    post:
+      operationId: BorrowersController_create_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBorrowerDto'
+      responses:
+        '201':
+          description: Borrower created
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - borrowers
+      summary: Create a borrower
+    get:
+      operationId: BorrowersController_list_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: pageSize
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 200
+            default: 50
+            type: number
+        - name: search
+          required: false
+          in: query
+          description: Case-insensitive name search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated borrowers
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - borrowers
+      summary: List or search borrowers
+  /api/v1/borrowers/{id}:
+    get:
+      operationId: BorrowersController_get_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Borrower with loan summaries
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: BORROWER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - borrowers
+      summary: One borrower
+  /api/v1/loans:
+    post:
+      operationId: LoansController_create_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLoanDto'
+      responses:
+        '201':
+          description: Loan created in status CREATED with a snapshot of product terms
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - loans
+      summary: Create a loan (terms copied from the product)
+    get:
+      operationId: LoansController_list_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: pageSize
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 200
+            default: 50
+            type: number
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - CREATED
+              - ACTIVE
+              - CLOSED
+        - name: borrowerId
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: search
+          required: false
+          in: query
+          description: Loan number prefix or case-insensitive borrower name match
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated loans
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - loans
+      summary: List or search loans
+  /api/v1/loans/{id}:
+    get:
+      operationId: LoansController_get_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Loan with contract terms
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: LOAN_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - loans
+      summary: One loan
+  /api/v1/loans/{id}/disburse:
+    post:
+      operationId: LoansController_disburse_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisburseLoanDto'
+      responses:
+        '200':
+          description: 'Loan disbursed: schedule persisted, journal posted, status ACTIVE'
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: LOAN_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: LOAN_ALREADY_DISBURSED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - loans
+      summary: Disburse a loan and persist its schedule
+  /api/v1/loans/{id}/schedule:
+    get:
+      operationId: LoansController_schedule_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Repayment schedule with derived paid/outstanding amounts per instalment
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: LOAN_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - loans
+      summary: Repayment schedule with paid and outstanding amounts
+  /api/v1/loans/{id}/balance:
+    get:
+      operationId: LoansController_balance_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Outstanding balance derived from ledger entries
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: LOAN_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - loans
+      summary: Balance derived from ledger entries, with payoff amount
+  /api/v1/loans/{loanId}/repayments:
+    post:
+      operationId: RepaymentsController_post_v1
+      parameters:
+        - name: loanId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          description: Unique key per logical repayment (8-100 chars [A-Za-z0-9._:-]). Retries must reuse it.
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostRepaymentDto'
+      responses:
+        '201':
+          description: 'Repayment posted (or the stored original response replayed, flagged by header Idempotent-Replayed: true)'
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: LOAN_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: IDEMPOTENCY_KEY_REUSED (same key, different payload) or EVENT_ID_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: OVERPAYMENT, LOAN_NOT_ACTIVE, OCCURRED_BEFORE_DISBURSEMENT, OCCURRED_AT_IN_FUTURE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - repayments
+      summary: Post a repayment (idempotent)
+    get:
+      operationId: RepaymentsController_list_v1
+      parameters:
+        - name: loanId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: pageSize
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 200
+            default: 50
+            type: number
+      responses:
+        '200':
+          description: Repayment history (receipt order) with allocations
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - repayments
+      summary: A loan's repayments with allocations
+  /api/v1/repayments:
+    get:
+      operationId: RepaymentsController_search_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: pageSize
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 200
+            default: 50
+            type: number
+        - name: loanId
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: reversed
+          required: false
+          in: query
+          schema:
+            type: boolean
+        - name: outOfOrder
+          required: false
+          in: query
+          schema:
+            type: boolean
+        - name: eventId
+          required: false
+          in: query
+          description: Prefix match on the source eventId
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Repayments across loans, newest first, filterable by loan, reversal and out-of-order flags
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - repayments
+      summary: Search repayments across loans
+  /api/v1/repayments/{id}/reversal:
+    post:
+      operationId: RepaymentsController_reverse_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReverseRepaymentDto'
+      responses:
+        '201':
+          description: 'Repayment reversed: compensating journal posted, allocations released, closed loan reopened if needed'
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: REPAYMENT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: REPAYMENT_ALREADY_REVERSED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - repayments
+      summary: Reverse a repayment (mirror journal, may reopen the loan)
+  /api/v1/repayments/{id}:
+    get:
+      operationId: RepaymentsController_get_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: One repayment with allocations and its journal entries
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: REPAYMENT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - repayments
+      summary: One repayment
+  /api/v1/accruals/run:
+    post:
+      operationId: AccrualsController_run_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunAccrualDto'
+      responses:
+        '200':
+          description: Runs the same accrual job as the daily cron, for the given date
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - accruals
+      summary: Run the interest and penalty accrual job now
+  /api/v1/accruals/runs:
+    get:
+      operationId: AccrualsController_runs_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: pageSize
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 200
+            default: 50
+            type: number
+      responses:
+        '200':
+          description: Accrual run history
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - accruals
+      summary: Accrual job run history
+  /api/v1/loans/{loanId}/accruals:
+    get:
+      operationId: AccrualsController_forLoan_v1
+      parameters:
+        - name: loanId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: pageSize
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 200
+            default: 50
+            type: number
+      responses:
+        '200':
+          description: Accrual records of a loan
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - accruals
+      summary: A loan's overdue-interest and penalty accruals
+  /api/v1/reports/portfolio-summary:
+    get:
+      operationId: ReportsController_summary_v1
+      parameters: []
+      responses:
+        '200':
+          description: 'Portfolio KPIs computed from the ledger and sub-ledger: loans, receivables, income, collections (30-day series), overdue buckets'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - reports
+      summary: Portfolio totals computed from the ledger
+  /api/v1/reports/overdue-installments:
+    get:
+      operationId: ReportsController_overdue_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: pageSize
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 200
+            default: 50
+            type: number
+        - name: minDaysPastDue
+          required: false
+          in: query
+          description: Only instalments at least this many days past due
+          schema:
+            minimum: 1
+            type: number
+        - name: loanId
+          required: false
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Overdue instalments of ACTIVE loans, most days past due first, with unpaid principal / interest and outstanding charges
+        '400':
+          description: VALIDATION_FAILED (body or query) or BAD_REQUEST (malformed id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'UNAUTHORIZED: missing, invalid or expired token (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'FORBIDDEN: role not permitted for this route (audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - reports
+      summary: Unpaid past-due instalments with days past due
+info:
+  title: Loan Account & Ledger Service
+  description: >-
+    Borrowers, loans (flat & reducing-balance EMI), disbursement, idempotent repayments, double-entry ledger, interest/penalty accrual, RBAC
+    and audit trail. All monetary values are integer paise (INR) serialised as strings.
+  version: 1.0.0
+  contact: {}
+tags: []
+servers:
+  - url: http://localhost:3100
+    description: Local development
+  - url: http://localhost:3200
+    description: Docker Compose
+components:
+  securitySchemes:
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    LoginDto:
+      type: object
+      properties:
+        email:
+          type: string
+          example: officer@example.test
+        password:
+          type: string
+          example: from-your-.env
+      required:
+        - email
+        - password
+    CreateBorrowerDto:
+      type: object
+      properties:
+        borrowerCode:
+          type: string
+          description: Optional client-supplied unique code; generated if omitted
+          example: BRW-000001
+        fullName:
+          type: string
+          example: Asha Synthetic
+        phone:
+          type: string
+          example: '+919800000001'
+        email:
+          type: string
+          example: asha@example.test
+        city:
+          type: string
+          example: Pune
+        groupName:
+          type: string
+          description: Joint-liability group (weekly group loans)
+          example: Group-07
+        dateOfBirth:
+          type: string
+          example: '1990-04-12'
+      required:
+        - fullName
+        - phone
+    CreateLoanDto:
+      type: object
+      properties:
+        borrowerId:
+          type: string
+          format: uuid
+        productCode:
+          type: string
+          example: MONTHLY_EMI
+          description: Loan product code (or id)
+        principalPaise:
+          type: object
+          example: '5000000'
+          description: Principal in paise (string or integer). 5000000 = INR 50,000.00
+        termCount:
+          type: number
+          example: 12
+          description: Number of instalments (weeks or months per product frequency)
+      required:
+        - borrowerId
+        - productCode
+        - principalPaise
+        - termCount
+    DisburseLoanDto:
+      type: object
+      properties:
+        disbursementDate:
+          type: string
+          example: '2026-01-15'
+          description: >-
+            Business date of disbursement (defaults to today in Asia/Kolkata). May be back-dated up to 400 days (e.g. data migration); never
+            in the future.
+    PostRepaymentDto:
+      type: object
+      properties:
+        amountPaise:
+          type: object
+          example: '250000'
+          description: Amount in paise (string or integer). 250000 = INR 2,500.00
+        eventId:
+          type: string
+          example: evt-2026-000123
+          description: Unique id of the repayment event from the source system (globally unique)
+        occurredAt:
+          type: string
+          example: '2026-03-02T10:15:00.000Z'
+          description: When the payment actually happened at the source (ISO-8601 with offset)
+        reference:
+          type: string
+          example: UPI-REF-8812
+          description: Free-text channel reference
+      required:
+        - amountPaise
+        - eventId
+        - occurredAt
+    ReverseRepaymentDto:
+      type: object
+      properties:
+        reason:
+          type: string
+          example: 'Payment bounced: bank returned the UPI credit'
+          minLength: 10
+          maxLength: 500
+          description: Why the repayment is being reversed (recorded in the audit trail)
+      required:
+        - reason
+    RunAccrualDto:
+      type: object
+      properties:
+        asOfDate:
+          type: string
+          example: '2026-03-31'
+          description: Accrue through this date (inclusive). Defaults to yesterday (Asia/Kolkata). Cannot be in the future.
+    ErrorResponse:
+      type: object
+      required:
+        - statusCode
+        - code
+        - message
+        - requestId
+        - path
+        - timestamp
+      properties:
+        statusCode:
+          type: integer
+          example: 422
+        code:
+          type: string
+          example: OVERPAYMENT
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+          description: Present for validation errors and some business rules
+        requestId:
+          type: string
+          description: Echoes X-Request-Id; also in the audit trail and server logs
+        path:
+          type: string
+        timestamp:
+          type: string
+          format: date-time

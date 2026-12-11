@@ -1,0 +1,296 @@
+newman
+
+Loan Account & Ledger Service
+
+Folder 0. Health & authentication
+Sub-folder Health check
+  GET http://localhost:3200/api/v1/health [200 OK, 1kB, 20ms]
+  Pass  status 200
+  Pass  db up
+
+Sub-folder Login as loan officer
+  POST http://localhost:3200/api/v1/auth/login [200 OK, 1.4kB, 92ms]
+  Pass  status 200
+
+Sub-folder Login as manager
+  POST http://localhost:3200/api/v1/auth/login [200 OK, 1.38kB, 59ms]
+  Pass  status 200
+
+Sub-folder Login as auditor
+  POST http://localhost:3200/api/v1/auth/login [200 OK, 1.38kB, 57ms]
+  Pass  status 200
+
+Sub-folder Login with wrong password (401)
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 59ms]
+  Pass  status 401
+
+Sub-folder Who am I
+  GET http://localhost:3200/api/v1/auth/me [200 OK, 1.03kB, 3ms]
+  Pass  status 200
+  Pass  role
+
+Folder 1. Products & borrowers
+Sub-folder List loan products
+  GET http://localhost:3200/api/v1/loan-products [200 OK, 2.23kB, 3ms]
+  Pass  status 200
+  Pass  3 products
+
+Sub-folder Get product by code
+  GET http://localhost:3200/api/v1/loan-products/MONTHLY_EMI [200 OK, 1.38kB, 3ms]
+  Pass  status 200
+  Pass  reducing balance
+
+Sub-folder Create borrower
+  POST http://localhost:3200/api/v1/borrowers [201 Created, 1.24kB, 6ms]
+  Pass  status 201
+
+Sub-folder Get borrower
+  GET http://localhost:3200/api/v1/borrowers/ea900ea7-6994-474e-8745-49a34bfca3f8 [200 OK, 1.25kB, 5ms]
+  Pass  status 200
+
+Sub-folder List borrowers (paginated)
+  GET http://localhost:3200/api/v1/borrowers?page=1&pageSize=10 [200 OK, 1.28kB, 17ms]
+  Pass  status 200
+  Pass  paged
+
+Sub-folder Auditor cannot create borrower (403)
+  POST http://localhost:3200/api/v1/borrowers [403 Forbidden, 1.16kB, 5ms]
+  Pass  status 403
+
+Folder 2. Loan lifecycle
+Sub-folder Create loan (MONTHLY_EMI, INR 1,00,000, 12 months)
+  POST http://localhost:3200/api/v1/loans [201 Created, 1.88kB, 8ms]
+  Pass  status 201
+  Pass  CREATED
+
+Sub-folder Schedule preview before disbursement
+  GET http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/schedule [200 OK, 3.41kB, 7ms]
+  Pass  status 200
+  Pass  preview
+  Pass  principal sums
+
+Sub-folder Officer cannot disburse (403)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/disburse [403 Forbidden, 1.21kB, 4ms]
+  Pass  status 403
+
+Sub-folder Disburse loan (manager)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/disburse [200 OK, 2.04kB, 16ms]
+  Pass  status 200
+  Pass  ACTIVE
+
+Sub-folder Disburse again is rejected (409)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/disburse [409 Conflict, 1.21kB, 4ms]
+  Pass  status 409
+  Pass  code
+
+Sub-folder Get loan
+  GET http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06 [200 OK, 2.17kB, 5ms]
+  Pass  status 200
+
+Sub-folder List loans
+  GET http://localhost:3200/api/v1/loans?status=ACTIVE&page=1&pageSize=10 [200 OK, 2.17kB, 5ms]
+  Pass  status 200
+
+Sub-folder Repayment schedule
+  GET http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/schedule [200 OK, 5.52kB, 7ms]
+  Pass  status 200
+  Pass  12 instalments
+  Pass  EMI 9168.00
+
+Folder 3. Idempotent repayments
+Sub-folder Post repayment (Idempotency-Key)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/repayments [201 Created, 1.65kB, 15ms]
+  Pass  status 201
+  Pass  first delivery is not a replay
+
+Sub-folder Retry same request (replayed, posted once)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/repayments [201 Created, 1.71kB, 5ms]
+  Pass  status 201
+  Pass  replayed header
+  Pass  same repayment
+
+Sub-folder Same key, different payload (409)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/repayments [409 Conflict, 1.23kB, 7ms]
+  Pass  status 409
+  Pass  code
+
+Sub-folder Negative amount rejected (400)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/repayments [400 Bad Request, 1.29kB, 4ms]
+  Pass  status 400
+
+Sub-folder Missing Idempotency-Key rejected (400)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/repayments [400 Bad Request, 1.21kB, 2ms]
+  Pass  status 400
+
+Sub-folder Repayment history
+  GET http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/repayments [200 OK, 2.07kB, 4ms]
+  Pass  status 200
+  Pass  exactly one posted
+
+Sub-folder Get repayment with allocations and journal
+  GET http://localhost:3200/api/v1/repayments/c3174423-8380-4d74-b2a5-361f6bb211c1 [200 OK, 3.44kB, 4ms]
+  Pass  status 200
+
+Sub-folder Outstanding balance (ledger-derived)
+  GET http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/balance [200 OK, 1.35kB, 5ms]
+  Pass  status 200
+  Pass  source ledger
+
+Folder 4. Ledger, accruals & audit
+Sub-folder Chart of accounts
+  GET http://localhost:3200/api/v1/ledger/accounts [200 OK, 1.97kB, 3ms]
+  Pass  status 200
+
+Sub-folder Loan journal transactions
+  GET http://localhost:3200/api/v1/ledger/transactions?loanId=a5d24910-3892-49a3-8f86-9f8ee3fa8e06 [200 OK, 4.31kB, 6ms]
+  Pass  status 200
+  Pass  every journal balances
+
+Sub-folder Get journal transaction
+  GET http://localhost:3200/api/v1/ledger/transactions/ceb0fed8-b69f-42b6-8443-009f32f0345c [200 OK, 2.37kB, 8ms]
+  Pass  status 200
+
+Sub-folder Ledger entries for loan
+  GET http://localhost:3200/api/v1/ledger/entries?loanId=a5d24910-3892-49a3-8f86-9f8ee3fa8e06 [200 OK, 3.08kB, 8ms]
+  Pass  status 200
+
+Sub-folder Trial balance
+  GET http://localhost:3200/api/v1/ledger/trial-balance [200 OK, 2.34kB, 7ms]
+  Pass  status 200
+  Pass  balanced
+  Pass  difference zero
+
+Sub-folder Reconciliation
+  GET http://localhost:3200/api/v1/ledger/reconciliation?loanId=a5d24910-3892-49a3-8f86-9f8ee3fa8e06 [200 OK, 2.97kB, 9ms]
+  Pass  status 200
+  Pass  reconciled
+
+Sub-folder Officer cannot read ledger (403)
+  GET http://localhost:3200/api/v1/ledger/trial-balance [403 Forbidden, 1.18kB, 4ms]
+  Pass  status 403
+
+Sub-folder Run accrual job manually (manager, defaults to yesterday)
+  POST http://localhost:3200/api/v1/accruals/run [200 OK, 1.24kB, 7ms]
+  Pass  status 200
+  Pass  no errors
+
+Sub-folder Accrual runs
+  GET http://localhost:3200/api/v1/accruals/runs [200 OK, 1.23kB, 4ms]
+  Pass  status 200
+
+Sub-folder Loan accrual records
+  GET http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/accruals [200 OK, 1.46kB, 7ms]
+  Pass  status 200
+
+Sub-folder Audit trail for the loan
+  GET http://localhost:3200/api/v1/audit-logs?entityType=Loan&entityId=a5d24910-3892-49a3-8f86-9f8ee3fa8e06 [200 OK, 2.65kB, 6ms]
+  Pass  status 200
+  Pass  created + disbursed recorded
+
+Folder 5. Reversal, reports & security
+Sub-folder Officer cannot reverse a repayment (403)
+  POST http://localhost:3200/api/v1/repayments/c3174423-8380-4d74-b2a5-361f6bb211c1/reversal [403 Forbidden, 1.22kB, 6ms]
+  Pass  status 403
+
+Sub-folder Reversal without a meaningful reason (400)
+  POST http://localhost:3200/api/v1/repayments/c3174423-8380-4d74-b2a5-361f6bb211c1/reversal [400 Bad Request, 1.26kB, 6ms]
+  Pass  status 400
+  Pass  validation error
+
+Sub-folder Reverse repayment (manager)
+  POST http://localhost:3200/api/v1/repayments/c3174423-8380-4d74-b2a5-361f6bb211c1/reversal [201 Created, 1.8kB, 26ms]
+  Pass  status 201
+  Pass  reverses the posted repayment
+  Pass  original journal untouched, new reversal journal posted
+  Pass  allocations released: principal fully outstanding again
+
+Sub-folder Reversal journal mirrors the original
+  GET http://localhost:3200/api/v1/ledger/transactions/11f250fa-8db5-4158-8fee-63de869c3222 [200 OK, 2.54kB, 8ms]
+  Pass  status 200
+  Pass  type REVERSAL linked to the original
+  Pass  balanced: debits equal credits
+  Pass  cash is credited back
+
+Sub-folder Reverse the same repayment again (409)
+  POST http://localhost:3200/api/v1/repayments/c3174423-8380-4d74-b2a5-361f6bb211c1/reversal [409 Conflict, 1.32kB, 7ms]
+  Pass  status 409
+  Pass  already reversed
+
+Sub-folder Retry of the original delivery after reversal is still a replay
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/repayments [201 Created, 1.71kB, 9ms]
+  Pass  status 201
+  Pass  replayed, not re-posted
+  Pass  same repayment id
+
+Sub-folder Search repayments: reversed only
+  GET http://localhost:3200/api/v1/repayments?loanId=a5d24910-3892-49a3-8f86-9f8ee3fa8e06&reversed=true [200 OK, 2.06kB, 7ms]
+  Pass  status 200
+  Pass  includes the reversed repayment
+
+Sub-folder Reconciliation still holds after the reversal
+  GET http://localhost:3200/api/v1/ledger/reconciliation [200 OK, 2.98kB, 6ms]
+  Pass  status 200
+  Pass  reconciled
+  Pass  zero difference
+
+Sub-folder Portfolio summary (all roles)
+  GET http://localhost:3200/api/v1/reports/portfolio-summary [200 OK, 3.37kB, 19ms]
+  Pass  status 200
+  Pass  money as strings
+  Pass  counts the reversal
+
+Sub-folder Overdue instalments report
+  GET http://localhost:3200/api/v1/reports/overdue-installments?minDaysPastDue=1&page=1&pageSize=10 [200 OK, 1kB, 6ms]
+  Pass  status 200
+  Pass  paginated
+
+Sub-folder Refused requests are audited
+  GET http://localhost:3200/api/v1/audit-logs?action=AUTHORIZATION_DENIED&page=1&pageSize=50 [200 OK, 2.64kB, 3ms]
+  Pass  status 200
+  Pass  403s from this run are recorded
+  Pass  no token or password stored
+
+Sub-folder Correlation id and security headers
+  GET http://localhost:3200/api/v1/health [200 OK, 979B, 2ms]
+  Pass  status 200
+  Pass  echoes a safe X-Request-Id
+  Pass  nosniff
+  Pass  no X-Powered-By
+
+Sub-folder Login is rate limited after repeated failures (429)
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 57ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 56ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 56ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 56ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 60ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 61ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 56ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 57ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 60ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 56ms]
+  POST http://localhost:3200/api/v1/auth/login [429 Too Many Requests, 1.19kB, 2ms]
+  Pass  status 429
+  Pass  Retry-After header
+  Pass  code
+
+-----------------------------------------------------------------
+|                         |         executed |           failed |
+--------------------------+------------------+-------------------
+|              iterations |                1 |                0 |
+--------------------------+------------------+-------------------
+|                requests |               62 |                0 |
+--------------------------+------------------+-------------------
+|            test-scripts |               52 |                0 |
+--------------------------+------------------+-------------------
+|      prerequest-scripts |                2 |                0 |
+--------------------------+------------------+-------------------
+|              assertions |               99 |                0 |
+-----------------------------------------------------------------
+| total run duration: 1991ms                                    |
+-----------------------------------------------------------------
+| total data received: 51.13kB (approx)                         |
+-----------------------------------------------------------------
+| average response time: 19ms [min: 2ms, max: 92ms, s.d.: 23ms] |
+-----------------------------------------------------------------
+(node:4960) [DEP0176] DeprecationWarning: fs.F_OK is deprecated, use fs.constants.F_OK instead
+(Use `node --trace-deprecation ...` to show where the warning was created)

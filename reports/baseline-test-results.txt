@@ -1,0 +1,55 @@
+Baseline before upgrade: 2026-12-11T03:02:13Z, commit 06ac756
+
+> loan-account-ledger-service@1.0.0 test
+> npm run test:unit && npm run test:e2e --verbose
+
+
+> loan-account-ledger-service@1.0.0 test:unit
+> jest --config jest.unit.config.js
+
+PASS test/unit/schedule.spec.ts
+PASS test/unit/money-ledger.spec.ts
+
+Test Suites: 2 passed, 2 total
+Tests:       23 passed, 23 total
+Snapshots:   0 total
+Time:        1.273 s
+Ran all test suites.
+npm verbose cli /usr/local/bin/node /usr/local/bin/npm
+npm info using npm@11.6.2
+npm info using node@v24.11.1
+npm verbose title npm run test:e2e
+npm verbose argv "run" "test:e2e" "--loglevel" "verbose"
+npm verbose logfile logs-max:10 dir:~/.npm/_logs/2026-12-11T03_02_15_961Z-
+npm verbose logfile ~/.npm/_logs/2026-12-11T03_02_15_961Z-debug-0.log
+
+> loan-account-ledger-service@1.0.0 test:e2e
+> jest --config jest.e2e.config.js --runInBand
+
+PASS test/e2e/concurrency.e2e-spec.ts
+[Nest] 67369  - 12/11/2026, 8:32:20 AM   ERROR [HTTP] POST /api/v1/loans/34abd8bc-f850-4574-b3db-a42507559c1b/repayments -> 500 INTERNAL_ERROR: 
+Invalid `tx.auditLog.create()` invocation in
+<project>/src/audit/audit.service.ts:62:23
+
+  59 }
+  60 
+  61 async record(tx: Tx, entry: AuditEntry): Promise<void> {
+→ 62   await tx.auditLog.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "INJECTED_FAILURE", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+PASS test/e2e/repayments.e2e-spec.ts
+PASS test/e2e/accruals.e2e-spec.ts
+PASS test/e2e/loans-ledger.e2e-spec.ts
+PASS test/e2e/auth-audit.e2e-spec.ts
+
+Test Suites: 5 passed, 5 total
+Tests:       26 passed, 26 total
+Snapshots:   0 total
+Time:        3.537 s, estimated 5 s
+Ran all test suites.
+npm verbose cwd <project>
+npm verbose os Darwin 25.6.0
+npm verbose node v24.11.1
+npm verbose npm  v11.6.2
+npm verbose exit 0
+npm info ok

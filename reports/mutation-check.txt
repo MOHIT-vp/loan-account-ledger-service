@@ -1,0 +1,21 @@
+Mutation check: 2026-12-11T09:58:27Z
+Change: removed 'FOR UPDATE' from the loan lock in src/common/tx.ts (lockLoan), ran test/e2e/concurrency.e2e-spec.ts against a fresh database, restored the file.
+
+## With the lock removed
+    ✕ 20 simultaneous distinct repayments: no lost update, exact balances (121 ms)
+    ✕ simultaneous repayments that together exceed the outstanding amount: only those that fit succeed (23 ms)
+    ✕ parallel repayments across many loans stay isolated and balanced (54 ms)
+    - Expected  - 7
+    + Received  + 7
+    Expected length: 2
+    Received length: 1
+    Received array:  [one 201 response; full HTTP dump omitted]
+    Expected: true
+    Received: false
+Tests:       3 failed, 3 total
+
+## Lock restored (src/common/tx.ts identical to the committed version)
+    ✓ 20 simultaneous distinct repayments: no lost update, exact balances (352 ms)
+    ✓ simultaneous repayments that together exceed the outstanding amount: only those that fit succeed (68 ms)
+    ✓ parallel repayments across many loans stay isolated and balanced (69 ms)
+Tests:       3 passed, 3 total

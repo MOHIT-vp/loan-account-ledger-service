@@ -1,0 +1,145 @@
+# Continuous integration: backend, console and browser workflows against a throwaway PostgreSQL 17.
+# Runs on GitHub-hosted runners only when this repository is pushed to GitHub; nothing here publishes anything.
+# All credentials are generated per run inside the job; none are stored in the repository.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "24"
+  # Password of the disposable CI database container only (it exists for the length of the job).
+  PGPASSWORD: ci-disposable-database
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: loan_ledger
+          POSTGRES_PASSWORD: ci-disposable-database
+          POSTGRES_DB: loan_ledger
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U loan_ledger" --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Write per-run env files (random secrets, never committed)
+        run: scripts/ci-env.sh
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Unit tests
+        run: npm run test:unit
+      - name: Integration tests (fresh database per run)
+        run: npm run test:e2e
+      - name: OpenAPI export is current and valid
+        run: npm run openapi:export && npm run openapi:validate && git diff --exit-code -- docs/api-specification.json
+      - name: Original 5,000-event replay
+        run: npm run replay
+      - name: Adversarial 5,000-request replay
+        run: npm run replay:adversarial
+      - name: Adversarial checker self-test
+        run: npm run replay:adversarial -- --self-test
+      - name: Postman collection (Newman) against a running API
+        run: |
+          set -a; . ./.env; set +a
+          npx prisma migrate deploy && npm run db:seed
+          node dist/src/main.js > tmp-api.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3100/api/v1/health >/dev/null && break; sleep 1; done
+          npm run postman:run
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-reports
+          path: |
+            reports/replay-report.md
+            reports/replay-results.json
+            reports/adversarial-replay-report.md
+            reports/adversarial-replay-results.json
+            reports/adversarial-selftest-results.json
+
+  console:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - name: Component and unit tests
+        run: npx vitest run
+      - run: npm run build
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [backend, console]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: loan_ledger
+          POSTGRES_PASSWORD: ci-disposable-database
+          POSTGRES_DB: loan_ledger
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U loan_ledger" --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: scripts/ci-env.sh
+      - run: npm ci
+      - run: npm ci
+        working-directory: frontend
+      - name: Install Playwright's Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Browser workflows (real API + PostgreSQL)
+        run: scripts/run-browser-tests.sh
+        env:
+          PW_CHANNEL: chromium
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: frontend/test-results
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API and console images
+        run: |
+          printf 'POSTGRES_PASSWORD=x\nJWT_SECRET=x\nSEED_LOAN_OFFICER_PASSWORD=x\nSEED_MANAGER_PASSWORD=x\nSEED_AUDITOR_PASSWORD=x\n' > .env
+          docker compose config -q
+          docker compose build

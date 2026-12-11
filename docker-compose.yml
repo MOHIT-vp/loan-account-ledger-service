@@ -1,0 +1,65 @@
+# Local stack: PostgreSQL 17 + the API + the operations console. Secrets are read from your shell or the
+# project .env (see .env.example); nothing secret is stored in this file.
+#   docker compose up --build
+#     console  http://localhost:3300   (sign in with the seeded users' passwords from your .env)
+#     API      http://localhost:3200   (Swagger UI: /api/docs)
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: loan_ledger
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: loan_ledger
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U loan_ledger -d loan_ledger"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3100"
+      DATABASE_URL: postgresql://loan_ledger:${POSTGRES_PASSWORD}@db:5432/loan_ledger?schema=public&connection_limit=20
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      JWT_EXPIRES_IN_SECONDS: ${JWT_EXPIRES_IN_SECONDS:-3600}
+      ACCRUAL_CRON_ENABLED: ${ACCRUAL_CRON_ENABLED:-true}
+      ACCRUAL_TIMEZONE: Asia/Kolkata
+      ENV_FILE: /nonexistent
+      SEED_LOAN_OFFICER_PASSWORD: ${SEED_LOAN_OFFICER_PASSWORD:?set in .env}
+      SEED_MANAGER_PASSWORD: ${SEED_MANAGER_PASSWORD:?set in .env}
+      SEED_AUDITOR_PASSWORD: ${SEED_AUDITOR_PASSWORD:?set in .env}
+      # The console forwards the browser's IP in X-Forwarded-For from the private Docker network, so the
+      # login rate limiter keys on the real client. Anything that can reach port 3200 directly on this
+      # machine could also set that header; for a shared deployment, do not publish the API port.
+      TRUST_PROXY: uniquelocal
+    ports:
+      - "3200:3100"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  web:
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_BASE_URL: http://api:3100
+      # Plain http on localhost; set to "true" behind HTTPS so the session cookie is never sent unencrypted.
+      SESSION_COOKIE_SECURE: "false"
+    ports:
+      - "3300:3000"
+
+volumes:
+  pgdata:

@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+.env*.local
+.env
+next-env.d.ts
+playwright-report/
+test-results/
+*.tsbuildinfo
+# written by `next dev` (Next.js 16); not part of the project
+AGENTS.md

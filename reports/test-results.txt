@@ -1,0 +1,1676 @@
+Final verification run: 2026-12-11T10:04:17Z
+Host: Darwin 25.6.0 arm64 | macOS 26.6.2 | node v24.11.1 | npm 11.6.2 | psql (PostgreSQL) 17.11 (Homebrew) | Docker version 29.8.0, build 88096ef
+Commit: f41576de0d3fb84adcc886f27e0db222eb377e71 (clean working tree at start)
+
+==> Backend: clean install from lockfile
+$ bash -c rm -rf node_modules dist && npm ci --no-audit --no-fund
+npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+npm warn deprecated har-validator@5.1.5: this library is no longer supported
+npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm warn deprecated uuid@3.4.0: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+npm warn deprecated uuid@8.3.2: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+npm warn deprecated @faker-js/faker@5.5.3: Please update to a newer version.
+
+added 700 packages in 5s
+
+<== Backend: clean install from lockfile: PASS (8s)
+
+==> Backend: build
+$ npm run build
+
+> loan-account-ledger-service@1.0.0 build
+> prisma generate && tsc -p tsconfig.build.json
+
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Prisma schema loaded from prisma/schema.prisma
+
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 68ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Want to turn off tips and other hints? https://pris.ly/tip-4-nohints
+
+
+<== Backend: build: PASS (1s)
+
+==> Backend: type check (incl. tests and scripts)
+$ npm run typecheck
+
+> loan-account-ledger-service@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+<== Backend: type check (incl. tests and scripts): PASS (1s)
+
+==> Backend: lint
+$ npm run lint
+
+> loan-account-ledger-service@1.0.0 lint
+> eslint "{src,test,scripts,prisma}/**/*.ts"
+
+
+<== Backend: lint: PASS (1s)
+
+==> Backend: apply migrations to the dev database (non-destructive)
+$ npx prisma migrate deploy
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "loan_ledger_dev", schema "public" at "localhost:5432"
+
+3 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+
+<== Backend: apply migrations to the dev database (non-destructive): PASS (2s)
+
+==> Backend: seed reference data (idempotent)
+$ npm run db:seed
+
+> loan-account-ledger-service@1.0.0 db:seed
+> ts-node --transpile-only prisma/seed.ts
+
+Seed complete: accounts, 3 synthetic products, 3 users
+
+<== Backend: seed reference data (idempotent): PASS (1s)
+
+==> Backend: unit tests
+$ npm run test:unit -- --verbose
+
+> loan-account-ledger-service@1.0.0 test:unit
+> jest --config jest.unit.config.js --verbose
+
+PASS test/unit/money-ledger.spec.ts
+  money parsing & serialisation
+    ✓ accepts digit strings and safe integers, rejects floats/negatives/garbage (5 ms)
+    ✓ serialises bigint as string and formats rupees (2 ms)
+    ✓ ROUND_HALF_UP to paise
+  overdue charges (Actual/365)
+    ✓ computes simple daily interest and rounds HALF_UP (1 ms)
+  payment allocation
+    ✓ oldest instalment first; penalty -> overdue interest -> interest -> principal
+    ✓ reports the excess as unallocated (overpayment) and rejects non-positive amounts (1 ms)
+  journal validation
+    ✓ accepts balanced journals
+    ✓ rejects unbalanced, single-line, zero and negative entries (1 ms)
+    ✓ compacts zero lines and merges duplicates
+  misc
+    ✓ loan state machine
+    ✓ fingerprint is stable and payload-sensitive
+    ✓ date helpers (34 ms)
+
+PASS test/unit/edge-cases.spec.ts
+  calendar edge cases
+    ✓ month-end disbursements clamp every due date, including leap-year February (2 ms)
+    ✓ weekly schedules cross month, year and leap-day boundaries by exact 7-day steps (1 ms)
+    ✓ rejects impossible calendar dates (4 ms)
+    ✓ business date of an instant uses Asia/Kolkata (UTC+05:30), not UTC (1 ms)
+    ✓ Actual/365 is used even across a leap year (366 days charge 366/365 of a year)
+  rounding boundaries (ROUND_HALF_UP at whole paise)
+    ✓ rounds .5 up, .4999 down, and is symmetric for exact values
+    ✓ daily charges round once per period: 1 paise base never charges, sub-paise totals round half up (1 ms)
+    ✓ EMI of a 1-instalment loan is principal + one period of interest
+    ✓ tiny principals spread across many instalments still sum exactly and never go negative
+    ✓ the largest accepted amount (10^15 paise) is exact in bigint and in schedules (2 ms)
+  allocation boundaries
+    ✓ an exact payoff allocates everything and leaves nothing unallocated
+    ✓ payoff + 1 paise reports exactly 1 paise unallocated (the caller rejects it as an overpayment)
+    ✓ a 1 paise payment goes to the oldest penalty only (1 ms)
+    ✓ a payment that exactly clears one component stops there
+    ✓ a later instalment is never touched while an earlier one has any balance
+    ✓ nothing outstanding: any positive amount is wholly unallocated
+  login rate limiter
+    ✓ allows N attempts per account per window, then blocks with a Retry-After, then resets
+    ✓ caps attempts per client IP across many accounts; success clears only the account budget
+    ✓ falls back to safe defaults for missing or invalid configuration (1 ms)
+
+PASS test/unit/schedule.spec.ts
+  reducing-balance EMI schedule
+    ✓ computes the textbook EMI: INR 1,00,000 @ 18% p.a., 12 months = INR 9,168.00 (2 ms)
+    ✓ produces an exact amortisation with final-instalment adjustment (2 ms)
+    ✓ uses weekly periodic rate = annual / 52 (1 ms)
+    ✓ clamps monthly due dates to month end (31 Jan -> 28 Feb) (1 ms)
+  flat-rate schedule
+    ✓ total interest = P x rate x n/12 (INR 50,000 @ 14% flat, 12 months = INR 7,000) (1 ms)
+    ✓ final instalment absorbs rounding so totals are exact for awkward amounts (1 ms)
+  zero-interest loans
+    ✓ FLAT: no interest, principal split exactly
+    ✓ REDUCING_BALANCE: no interest, principal split exactly (1 ms)
+  rounding
+    ✓ uses ROUND_HALF_UP at paise conversion
+    ✓ property: random loans always amortise exactly (476 ms)
+  input validation
+    ✓ rejects non-positive principal, bad rate and bad term (5 ms)
+
+Test Suites: 3 passed, 3 total
+Tests:       42 passed, 42 total
+Snapshots:   0 total
+Time:        1.471 s, estimated 2 s
+Ran all test suites.
+
+<== Backend: unit tests: PASS (2s)
+
+==> Backend: integration / e2e tests (real HTTP + fresh PostgreSQL database)
+$ npm run test:e2e -- --verbose
+
+> loan-account-ledger-service@1.0.0 test:e2e
+> jest --config jest.e2e.config.js --runInBand --verbose
+
+[Nest] 2667  - 12/11/2026, 3:34:37 PM   ERROR [HTTP] POST /api/v1/loans/d5f4220a-d4ec-4405-882d-420fb4f36db4/repayments -> 500 INTERNAL_ERROR: 
+Invalid `tx.repaymentAllocation.createMany()` invocation in
+<project>/src/repayments/repayments.service.ts:235:34
+
+  232     postedById: p.user.id,
+  233   },
+  234 });
+→ 235 await tx.repaymentAllocation.createMany(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "injected allocation failure", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+PASS test/e2e/edge-cases.e2e-spec.ts
+  Financial edge cases against real PostgreSQL
+    ✓ zero-interest product: no interest is ever recognised and the exact principal closes the loan (108 ms)
+    ✓ month-end disbursement (31 Jan) produces clamped due dates through the API (36 ms)
+    ✓ overpayment boundary: payoff + 1 paise is rejected with nothing written; exact payoff closes (70 ms)
+    ✓ idempotency conflicts: a key reused on another loan, or an eventId reused with a different amount, is 409 (98 ms)
+    ✓ duplicate source-event ids under many keys in parallel post exactly once (73 ms)
+    ✓ accrual catch-up: two runs produce contiguous, non-overlapping periods with exact amounts; earlier dates add nothing (70 ms)
+    ✓ database constraints reject invalid rows even when the application is bypassed (234 ms)
+    ✓ a failure in the middle of a repayment rolls back journal, allocations, key and audit together (35 ms)
+    ✓ unauthorized operations change nothing: auditors cannot post, officers cannot disburse, reverse or run accruals (45 ms)
+    ✓ reconciliation holds globally after a mix of disbursements, repayments, accruals, closures and reversals (333 ms)
+
+PASS test/e2e/reversals.e2e-spec.ts
+  Repayment reversal (manager-authorised, compensating journal, sub-ledger restored)
+    ✓ restores receivables and instalment state with an exact mirror journal; originals untouched (97 ms)
+    ✓ reopens a CLOSED loan, which can then be repaid and closed again (81 ms)
+    ✓ a duplicate reversal is rejected and leaves no second journal (39 ms)
+    ✓ 10 concurrent reversals of the same repayment: exactly one succeeds (49 ms)
+    ✓ concurrent reversals and new repayments on one loan serialise and still reconcile (182 ms)
+    ✓ reversing an earlier repayment while later ones exist keeps receivables non-negative and reconciled (73 ms)
+    ✓ only managers may reverse; a reason is mandatory; unknown repayments are 404 (51 ms)
+    ✓ replaying the original Idempotency-Key after a reversal returns the stored response and posts nothing (43 ms)
+    database-level guards
+      ✓ the generic ledger reversal refuses loan journals (application and SQL) (67 ms)
+      ✓ reversal rows are immutable and a CLOSED loan cannot be reopened without a reversal (47 ms)
+
+PASS test/e2e/security.e2e-spec.ts
+  Security controls
+    ✓ a 403 (wrong role) is audited with the actor, route and reason; the token is never stored (6 ms)
+    ✓ 401s (missing / forged token) are audited as anonymous (2 ms)
+    ✓ login is rate limited per account (429 + Retry-After) without locking out other accounts (630 ms)
+    ✓ request correlation ids: safe ids are echoed, unsafe ones are replaced, errors carry the id (4 ms)
+    ✓ sends hardening headers and no framework banner (1 ms)
+    ✓ rejects unknown fields, malformed money and oversized strings before touching the database (27 ms)
+    ✓ error responses never leak SQL, stack traces or secrets (1 ms)
+
+[Nest] 2667  - 12/11/2026, 3:34:40 PM   ERROR [HTTP] POST /api/v1/loans/60837ad7-bab4-48f5-875b-6eedae581555/repayments -> 500 INTERNAL_ERROR: 
+Invalid `tx.auditLog.create()` invocation in
+<project>/src/audit/audit.service.ts:62:23
+
+  59 }
+  60 
+  61 async record(tx: Tx, entry: AuditEntry): Promise<void> {
+→ 62   await tx.auditLog.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "INJECTED_FAILURE", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+PASS test/e2e/repayments.e2e-spec.ts
+  Repayments: idempotency, validation, allocation, settlement
+    ✓ an identical retry (e.g. after a timeout) posts exactly once and replays the original response (68 ms)
+    ✓ 10 concurrent requests with the same key post once; all receive the same result (56 ms)
+    ✓ same key with a different payload -> 409 and nothing posted (105 ms)
+    ✓ same eventId under a different Idempotency-Key is detected as a duplicate (posted once) (116 ms)
+    ✓ rejects invalid input: missing key, negative/zero/fractional amounts, bad timestamps (50 ms)
+    ✓ partial repayments allocate oldest-first, interest before principal (72 ms)
+    ✓ full settlement closes the loan; overpayment and later repayments are rejected (54 ms)
+    ✓ flags out-of-order events (event time earlier than the latest posted event) and still posts them (54 ms)
+    ✓ rolls back the whole operation on an injected failure, and a retry with the same key then succeeds once (111 ms)
+
+PASS test/e2e/concurrency.e2e-spec.ts
+  Concurrent repayments on the same loan (parallel HTTP, separate DB connections)
+    ✓ 20 simultaneous distinct repayments: no lost update, exact balances (526 ms)
+    ✓ simultaneous repayments that together exceed the outstanding amount: only those that fit succeed (44 ms)
+    ✓ parallel repayments across many loans stay isolated and balanced (223 ms)
+
+PASS test/e2e/accruals.e2e-spec.ts
+  Scheduled interest & penalty accrual
+    ✓ accrues exact charges on overdue instalments, skips settled ones, and is idempotent across repeated and concurrent runs (351 ms)
+    ✓ runs safely concurrently with repayments on the same loan (186 ms)
+    ✓ registers the daily cron job, which accrues through yesterday when enabled (1 ms)
+
+PASS test/e2e/loans-ledger.e2e-spec.ts
+  Loans, disbursement and double-entry ledger
+    ✓ creates a loan in CREATED with a snapshot of product terms; validates inputs (49 ms)
+    ✓ later product changes do not alter existing contracts (68 ms)
+    ✓ disburses: persists the exact schedule and posts Dr principal receivable / Cr cash (45 ms)
+    ✓ prevents duplicate disbursement (sequential and 8 concurrent requests) (39 ms)
+    ✓ rejects future and too-old disbursement dates (11 ms)
+    ✓ database rejects an unbalanced journal at COMMIT, and posted entries are immutable (54 ms)
+    ✓ exposes ledger transactions, trial balance and reconciliation to auditors (57 ms)
+    ✓ reversal posts a mirror-image transaction and can be applied only once (9 ms)
+
+PASS test/e2e/auth-audit.e2e-spec.ts
+  Authentication, role-based access and audit trail
+    ✓ rejects bad credentials and missing/invalid tokens (60 ms)
+    ✓ enforces the permission matrix server-side (123 ms)
+    ✓ records who changed what and when, with request correlation ids and no secrets (89 ms)
+
+PASS test/e2e/reports.e2e-spec.ts
+  Reporting endpoints (portfolio summary, overdue monitoring, search)
+    ✓ portfolio summary agrees with the trial balance and with independent SQL (107 ms)
+    ✓ overdue monitoring lists unpaid past-due instalments with days past due, excluding paid ones (69 ms)
+    ✓ loan search matches loan number prefixes and borrower names; repayment search filters by reversal (90 ms)
+
+Test Suites: 9 passed, 9 total
+Tests:       56 passed, 56 total
+Snapshots:   0 total
+Time:        8.895 s, estimated 10 s
+Ran all test suites.
+
+<== Backend: integration / e2e tests (real HTTP + fresh PostgreSQL database): PASS (11s)
+
+==> Backend: coverage (unit + e2e, fresh database)
+$ bash -c npm run test:cov -- --silent 2>&1 | grep -E "Test Suites:|Tests:|Coverage summary|Statements|Branches|Functions|Lines|===" 
+=============================== Coverage summary ===============================
+Statements   : 90.73% ( 1234/1360 )
+Branches     : 72.25% ( 336/465 )
+Functions    : 88.57% ( 217/245 )
+Lines        : 92.93% ( 1091/1174 )
+================================================================================
+Test Suites: 12 passed, 12 total
+Tests:       98 passed, 98 total
+
+<== Backend: coverage (unit + e2e, fresh database): PASS (13s)
+
+==> Backend: export OpenAPI from the implementation
+$ npm run openapi:export
+
+> loan-account-ledger-service@1.0.0 openapi:export
+> ts-node --transpile-only scripts/export-openapi.ts
+
+wrote docs/api-specification.yaml with 28 paths
+
+<== Backend: export OpenAPI from the implementation: PASS (1s)
+
+==> Backend: validate OpenAPI
+$ npm run openapi:validate
+
+> loan-account-ledger-service@1.0.0 openapi:validate
+> ts-node --transpile-only scripts/validate-openapi.ts
+
+OpenAPI 3.0.0 specification is valid: 31 operations
+  GET /api/v1/health
+  GET /api/v1/audit-logs
+  POST /api/v1/auth/login
+  GET /api/v1/auth/me
+  GET /api/v1/ledger/accounts
+  GET /api/v1/ledger/transactions
+  GET /api/v1/ledger/transactions/{id}
+  GET /api/v1/ledger/entries
+  GET /api/v1/ledger/trial-balance
+  GET /api/v1/ledger/reconciliation
+  GET /api/v1/loan-products
+  GET /api/v1/loan-products/{idOrCode}
+  POST /api/v1/borrowers
+  GET /api/v1/borrowers
+  GET /api/v1/borrowers/{id}
+  POST /api/v1/loans
+  GET /api/v1/loans
+  GET /api/v1/loans/{id}
+  POST /api/v1/loans/{id}/disburse
+  GET /api/v1/loans/{id}/schedule
+  GET /api/v1/loans/{id}/balance
+  POST /api/v1/loans/{loanId}/repayments
+  GET /api/v1/loans/{loanId}/repayments
+  GET /api/v1/repayments
+  POST /api/v1/repayments/{id}/reversal
+  GET /api/v1/repayments/{id}
+  POST /api/v1/accruals/run
+  GET /api/v1/accruals/runs
+  GET /api/v1/loans/{loanId}/accruals
+  GET /api/v1/reports/portfolio-summary
+  GET /api/v1/reports/overdue-installments
+
+<== Backend: validate OpenAPI: PASS (0s)
+
+==> Backend: npm audit (production dependencies)
+$ npm audit --omit=dev
+found 0 vulnerabilities
+
+<== Backend: npm audit (production dependencies): PASS (1s)
+
+==> Backend: npm audit (all dependencies)
+$ bash -c set -o pipefail; npm audit 2>&1 | tail -n 12
+  node_modules/postman-runtime/node_modules/postman-request
+  serialised-error  >=1.1.3
+  Depends on vulnerable versions of uuid
+  node_modules/serialised-error
+
+28 vulnerabilities (23 moderate, 5 high)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+<== Backend: npm audit (all dependencies): INFO (exit 1) (1s)
+
+==> Console: clean install from lockfile
+$ bash -c cd frontend && rm -rf node_modules .next && npm ci --no-audit --no-fund
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+added 500 packages in 4s
+
+<== Console: clean install from lockfile: PASS (6s)
+
+==> Console: lint
+$ bash -c cd frontend && npm run lint
+
+> loan-ledger-console@1.0.0 lint
+> eslint .
+
+
+<== Console: lint: PASS (2s)
+
+==> Console: type check
+$ bash -c cd frontend && npx tsc --noEmit
+
+<== Console: type check: PASS (1s)
+
+==> Console: component and unit tests with coverage
+$ bash -c cd frontend && npx vitest run --coverage
+
+ RUN  v5.1.2 <project>/frontend
+      Coverage enabled with v8
+
+
+ Test Files  4 passed (4)
+      Tests  59 passed (59)
+   Start at  15:35:11
+   Duration  1.03s (environment 53%, tests 20%, setup 14%, transform 5%, import 5%, worker 3%)
+
+ % Coverage report from v8
+
+=============================== Coverage summary ===============================
+Statements   : 64.88% ( 218/336 )
+Branches     : 56.59% ( 163/288 )
+Functions    : 63.15% ( 72/114 )
+Lines        : 64.45% ( 185/287 )
+================================================================================
+
+<== Console: component and unit tests with coverage: PASS (3s)
+
+==> Console: production build
+$ bash -c cd frontend && npm run build
+
+> loan-ledger-console@1.0.0 build
+> next build
+
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 1358ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1202ms
+  Running TypeScript ...
+  Finished TypeScript in 1286ms ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/12) ...
+  Generating static pages using 9 workers (3/12) 
+  Generating static pages using 9 workers (6/12) 
+  Generating static pages using 9 workers (9/12) 
+✓ Generating static pages using 9 workers (12/12) in 114ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/backend/[...path]
+├ ƒ /api/session
+├ ○ /audit
+├ ○ /borrowers
+├ ƒ /borrowers/[id]
+├ ○ /ledger
+├ ○ /loans
+├ ƒ /loans/[id]
+├ ○ /loans/new
+├ ○ /login
+├ ○ /overdue
+├ ○ /reconciliation
+└ ○ /repayments
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+<== Console: production build: PASS (5s)
+
+==> Console: npm audit (all dependencies)
+$ bash -c cd frontend && npm audit
+found 0 vulnerabilities
+
+<== Console: npm audit (all dependencies): PASS (1s)
+
+==> Start the API (dev database) for Postman/Newman
+==> API: health
+$ curl -sf http://localhost:3100/api/v1/health
+{"status":"ok","database":"up","time":"2026-12-11T10:05:20.457Z"}
+<== API: health: PASS (0s)
+
+==> API: Postman collection via Newman
+$ npm run postman:run
+
+> loan-account-ledger-service@1.0.0 postman:run
+> ts-node --transpile-only scripts/run-postman.ts
+
+newman
+
+Loan Account & Ledger Service
+
+Folder 0. Health & authentication
+Sub-folder Health check
+  GET http://localhost:3100/api/v1/health [200 OK, 1kB, 11ms]
+  Pass  status 200
+  Pass  db up
+
+Sub-folder Login as loan officer
+  POST http://localhost:3100/api/v1/auth/login [200 OK, 1.4kB, 74ms]
+  Pass  status 200
+
+Sub-folder Login as manager
+  POST http://localhost:3100/api/v1/auth/login [200 OK, 1.38kB, 57ms]
+  Pass  status 200
+
+Sub-folder Login as auditor
+  POST http://localhost:3100/api/v1/auth/login [200 OK, 1.38kB, 56ms]
+  Pass  status 200
+
+Sub-folder Login with wrong password (401)
+  POST http://localhost:3100/api/v1/auth/login [401 Unauthorized, 1.14kB, 55ms]
+  Pass  status 401
+
+Sub-folder Who am I
+  GET http://localhost:3100/api/v1/auth/me [200 OK, 1.03kB, 2ms]
+  Pass  status 200
+  Pass  role
+
+Folder 1. Products & borrowers
+Sub-folder List loan products
+  GET http://localhost:3100/api/v1/loan-products [200 OK, 2.23kB, 5ms]
+  Pass  status 200
+  Pass  3 products
+
+Sub-folder Get product by code
+  GET http://localhost:3100/api/v1/loan-products/MONTHLY_EMI [200 OK, 1.38kB, 2ms]
+  Pass  status 200
+  Pass  reducing balance
+
+Sub-folder Create borrower
+  POST http://localhost:3100/api/v1/borrowers [201 Created, 1.24kB, 6ms]
+  Pass  status 201
+
+Sub-folder Get borrower
+  GET http://localhost:3100/api/v1/borrowers/88b411f7-6b7f-4895-b5be-9c601fc8d921 [200 OK, 1.25kB, 8ms]
+  Pass  status 200
+
+Sub-folder List borrowers (paginated)
+  GET http://localhost:3100/api/v1/borrowers?page=1&pageSize=10 [200 OK, 3.05kB, 12ms]
+  Pass  status 200
+  Pass  paged
+
+Sub-folder Auditor cannot create borrower (403)
+  POST http://localhost:3100/api/v1/borrowers [403 Forbidden, 1.16kB, 5ms]
+  Pass  status 403
+
+Folder 2. Loan lifecycle
+Sub-folder Create loan (MONTHLY_EMI, INR 1,00,000, 12 months)
+  POST http://localhost:3100/api/v1/loans [201 Created, 1.88kB, 12ms]
+  Pass  status 201
+  Pass  CREATED
+
+Sub-folder Schedule preview before disbursement
+  GET http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688/schedule [200 OK, 3.41kB, 5ms]
+  Pass  status 200
+  Pass  preview
+  Pass  principal sums
+
+Sub-folder Officer cannot disburse (403)
+  POST http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688/disburse [403 Forbidden, 1.21kB, 2ms]
+  Pass  status 403
+
+Sub-folder Disburse loan (manager)
+  POST http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688/disburse [200 OK, 2.04kB, 42ms]
+  Pass  status 200
+  Pass  ACTIVE
+
+Sub-folder Disburse again is rejected (409)
+  POST http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688/disburse [409 Conflict, 1.21kB, 3ms]
+  Pass  status 409
+  Pass  code
+
+Sub-folder Get loan
+  GET http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688 [200 OK, 2.17kB, 4ms]
+  Pass  status 200
+
+Sub-folder List loans
+  GET http://localhost:3100/api/v1/loans?status=ACTIVE&page=1&pageSize=10 [200 OK, 9.28kB, 7ms]
+  Pass  status 200
+
+Sub-folder Repayment schedule
+  GET http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688/schedule [200 OK, 5.52kB, 15ms]
+  Pass  status 200
+  Pass  12 instalments
+  Pass  EMI 9168.00
+
+Folder 3. Idempotent repayments
+Sub-folder Post repayment (Idempotency-Key)
+  POST http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688/repayments [201 Created, 1.65kB, 46ms]
+  Pass  status 201
+  Pass  first delivery is not a replay
+
+Sub-folder Retry same request (replayed, posted once)
+  POST http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688/repayments [201 Created, 1.71kB, 5ms]
+  Pass  status 201
+  Pass  replayed header
+  Pass  same repayment
+
+Sub-folder Same key, different payload (409)
+  POST http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688/repayments [409 Conflict, 1.23kB, 5ms]
+  Pass  status 409
+  Pass  code
+
+Sub-folder Negative amount rejected (400)
+  POST http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688/repayments [400 Bad Request, 1.29kB, 3ms]
+  Pass  status 400
+
+Sub-folder Missing Idempotency-Key rejected (400)
+  POST http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688/repayments [400 Bad Request, 1.21kB, 2ms]
+  Pass  status 400
+
+Sub-folder Repayment history
+  GET http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688/repayments [200 OK, 2.07kB, 8ms]
+  Pass  status 200
+  Pass  exactly one posted
+
+Sub-folder Get repayment with allocations and journal
+  GET http://localhost:3100/api/v1/repayments/64486f64-2ff1-4459-9055-a8f7f61d09ac [200 OK, 3.44kB, 7ms]
+  Pass  status 200
+
+Sub-folder Outstanding balance (ledger-derived)
+  GET http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688/balance [200 OK, 1.35kB, 10ms]
+  Pass  status 200
+  Pass  source ledger
+
+Folder 4. Ledger, accruals & audit
+Sub-folder Chart of accounts
+  GET http://localhost:3100/api/v1/ledger/accounts [200 OK, 1.97kB, 3ms]
+  Pass  status 200
+
+Sub-folder Loan journal transactions
+  GET http://localhost:3100/api/v1/ledger/transactions?loanId=4cf4fa77-ea39-429e-9840-ac7880105688 [200 OK, 4.32kB, 5ms]
+  Pass  status 200
+  Pass  every journal balances
+
+Sub-folder Get journal transaction
+  GET http://localhost:3100/api/v1/ledger/transactions/9cb484b9-7cb9-4d52-9cce-e59048479b71 [200 OK, 2.37kB, 4ms]
+  Pass  status 200
+
+Sub-folder Ledger entries for loan
+  GET http://localhost:3100/api/v1/ledger/entries?loanId=4cf4fa77-ea39-429e-9840-ac7880105688 [200 OK, 3.09kB, 4ms]
+  Pass  status 200
+
+Sub-folder Trial balance
+  GET http://localhost:3100/api/v1/ledger/trial-balance [200 OK, 2.38kB, 6ms]
+  Pass  status 200
+  Pass  balanced
+  Pass  difference zero
+
+Sub-folder Reconciliation
+  GET http://localhost:3100/api/v1/ledger/reconciliation?loanId=4cf4fa77-ea39-429e-9840-ac7880105688 [200 OK, 3.01kB, 11ms]
+  Pass  status 200
+  Pass  reconciled
+
+Sub-folder Officer cannot read ledger (403)
+  GET http://localhost:3100/api/v1/ledger/trial-balance [403 Forbidden, 1.18kB, 4ms]
+  Pass  status 403
+
+Sub-folder Run accrual job manually (manager, defaults to yesterday)
+  POST http://localhost:3100/api/v1/accruals/run [200 OK, 1.24kB, 15ms]
+  Pass  status 200
+  Pass  no errors
+
+Sub-folder Accrual runs
+  GET http://localhost:3100/api/v1/accruals/runs [200 OK, 2.72kB, 27ms]
+  Pass  status 200
+
+Sub-folder Loan accrual records
+  GET http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688/accruals [200 OK, 1.46kB, 70ms]
+  Pass  status 200
+
+Sub-folder Audit trail for the loan
+  GET http://localhost:3100/api/v1/audit-logs?entityType=Loan&entityId=4cf4fa77-ea39-429e-9840-ac7880105688 [200 OK, 2.65kB, 7ms]
+  Pass  status 200
+  Pass  created + disbursed recorded
+
+Folder 5. Reversal, reports & security
+Sub-folder Officer cannot reverse a repayment (403)
+  POST http://localhost:3100/api/v1/repayments/64486f64-2ff1-4459-9055-a8f7f61d09ac/reversal [403 Forbidden, 1.22kB, 4ms]
+  Pass  status 403
+
+Sub-folder Reversal without a meaningful reason (400)
+  POST http://localhost:3100/api/v1/repayments/64486f64-2ff1-4459-9055-a8f7f61d09ac/reversal [400 Bad Request, 1.26kB, 4ms]
+  Pass  status 400
+  Pass  validation error
+
+Sub-folder Reverse repayment (manager)
+  POST http://localhost:3100/api/v1/repayments/64486f64-2ff1-4459-9055-a8f7f61d09ac/reversal [201 Created, 1.8kB, 20ms]
+  Pass  status 201
+  Pass  reverses the posted repayment
+  Pass  original journal untouched, new reversal journal posted
+  Pass  allocations released: principal fully outstanding again
+
+Sub-folder Reversal journal mirrors the original
+  GET http://localhost:3100/api/v1/ledger/transactions/f65d3f3d-c143-499b-b894-8dfabb9e01a3 [200 OK, 2.54kB, 3ms]
+  Pass  status 200
+  Pass  type REVERSAL linked to the original
+  Pass  balanced: debits equal credits
+  Pass  cash is credited back
+
+Sub-folder Reverse the same repayment again (409)
+  POST http://localhost:3100/api/v1/repayments/64486f64-2ff1-4459-9055-a8f7f61d09ac/reversal [409 Conflict, 1.32kB, 3ms]
+  Pass  status 409
+  Pass  already reversed
+
+Sub-folder Retry of the original delivery after reversal is still a replay
+  POST http://localhost:3100/api/v1/loans/4cf4fa77-ea39-429e-9840-ac7880105688/repayments [201 Created, 1.71kB, 3ms]
+  Pass  status 201
+  Pass  replayed, not re-posted
+  Pass  same repayment id
+
+Sub-folder Search repayments: reversed only
+  GET http://localhost:3100/api/v1/repayments?loanId=4cf4fa77-ea39-429e-9840-ac7880105688&reversed=true [200 OK, 2.06kB, 3ms]
+  Pass  status 200
+  Pass  includes the reversed repayment
+
+Sub-folder Reconciliation still holds after the reversal
+  GET http://localhost:3100/api/v1/ledger/reconciliation [200 OK, 3.04kB, 6ms]
+  Pass  status 200
+  Pass  reconciled
+  Pass  zero difference
+
+Sub-folder Portfolio summary (all roles)
+  GET http://localhost:3100/api/v1/reports/portfolio-summary [200 OK, 3.4kB, 17ms]
+  Pass  status 200
+  Pass  money as strings
+  Pass  counts the reversal
+
+Sub-folder Overdue instalments report
+  GET http://localhost:3100/api/v1/reports/overdue-installments?minDaysPastDue=1&page=1&pageSize=10 [200 OK, 1.87kB, 15ms]
+  Pass  status 200
+  Pass  paginated
+
+Sub-folder Refused requests are audited
+  GET http://localhost:3100/api/v1/audit-logs?action=AUTHORIZATION_DENIED&page=1&pageSize=50 [200 OK, 7.38kB, 3ms]
+  Pass  status 200
+  Pass  403s from this run are recorded
+  Pass  no token or password stored
+
+Sub-folder Correlation id and security headers
+  GET http://localhost:3100/api/v1/health [200 OK, 979B, 2ms]
+  Pass  status 200
+  Pass  echoes a safe X-Request-Id
+  Pass  nosniff
+  Pass  no X-Powered-By
+
+Sub-folder Login is rate limited after repeated failures (429)
+  POST http://localhost:3100/api/v1/auth/login [401 Unauthorized, 1.14kB, 67ms]
+  POST http://localhost:3100/api/v1/auth/login [401 Unauthorized, 1.14kB, 56ms]
+  POST http://localhost:3100/api/v1/auth/login [401 Unauthorized, 1.14kB, 56ms]
+  POST http://localhost:3100/api/v1/auth/login [401 Unauthorized, 1.14kB, 55ms]
+  POST http://localhost:3100/api/v1/auth/login [401 Unauthorized, 1.14kB, 56ms]
+  POST http://localhost:3100/api/v1/auth/login [401 Unauthorized, 1.14kB, 55ms]
+  POST http://localhost:3100/api/v1/auth/login [401 Unauthorized, 1.14kB, 55ms]
+  POST http://localhost:3100/api/v1/auth/login [401 Unauthorized, 1.14kB, 55ms]
+  POST http://localhost:3100/api/v1/auth/login [401 Unauthorized, 1.14kB, 55ms]
+  POST http://localhost:3100/api/v1/auth/login [401 Unauthorized, 1.14kB, 55ms]
+  POST http://localhost:3100/api/v1/auth/login [429 Too Many Requests, 1.19kB, 1ms]
+  Pass  status 429
+  Pass  Retry-After header
+  Pass  code
+
+-----------------------------------------------------------------
+|                         |         executed |           failed |
+--------------------------+------------------+-------------------
+|              iterations |                1 |                0 |
+--------------------------+------------------+-------------------
+|                requests |               62 |                0 |
+--------------------------+------------------+-------------------
+|            test-scripts |               52 |                0 |
+--------------------------+------------------+-------------------
+|      prerequest-scripts |                2 |                0 |
+--------------------------+------------------+-------------------
+|              assertions |               99 |                0 |
+-----------------------------------------------------------------
+| total run duration: 1886ms                                    |
+-----------------------------------------------------------------
+| total data received: 67.31kB (approx)                         |
+-----------------------------------------------------------------
+| average response time: 20ms [min: 1ms, max: 74ms, s.d.: 23ms] |
+-----------------------------------------------------------------
+(node:3592) [DEP0176] DeprecationWarning: fs.F_OK is deprecated, use fs.constants.F_OK instead
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+<== API: Postman collection via Newman: PASS (3s)
+
+==> Browser workflows: Playwright, console + API + fresh database
+$ scripts/run-browser-tests.sh
+browser tests: database loan_ledger_test_20261211100523
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+
+Running 8 tests using 1 worker
+
+  ✓  1 [desktop] › e2e/workflows.spec.ts:7:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › officer creates a borrower and a loan; manager disburses; officer repays; manager reverses; auditor sees the trail (3.9s)
+  ✓  2 [desktop] › e2e/workflows.spec.ts:86:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › role-specific navigation and refused pages (795ms)
+  ✓  3 [desktop] › e2e/workflows.spec.ts:104:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › search, filters and pagination on lists (1.4s)
+  ✓  4 [desktop] › e2e/workflows.spec.ts:118:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › wrong password shows a clear error and no session is created (307ms)
+  ✓  5 [desktop] › e2e/workflows.spec.ts:127:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › the session token is an httpOnly cookie that page scripts cannot read @mobile (426ms)
+  -  6 [desktop] › e2e/workflows.spec.ts:139:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › responsive layout: navigation collapses behind a menu button on small screens @mobile
+  ✓  7 [mobile] › e2e/workflows.spec.ts:127:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › the session token is an httpOnly cookie that page scripts cannot read @mobile (516ms)
+  ✓  8 [mobile] › e2e/workflows.spec.ts:139:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › responsive layout: navigation collapses behind a menu button on small screens @mobile (3.1s)
+
+  1 skipped
+  7 passed (11.5s)
+
+<== Browser workflows: Playwright, console + API + fresh database: PASS (18s)
+
+==> Original 5,000-event replay through the REST API
+$ npm run replay
+
+> loan-account-ledger-service@1.0.0 replay
+> ts-node --transpile-only scripts/replay.ts
+
+[replay] preparing fresh replay database...
+[replay] starting application on :3101 against loan_ledger_replay_20261211100542 (cron disabled)
+[replay] created 200 borrowers and disbursed 200 loans in 0.3s
+[replay] replay done: {"posted":4500,"idempotentReplay":500,"duplicateEvent":0,"failed":0,"outOfOrder":459,"transportRetries":0}
+[replay] all checks passed: true
+{
+  "counts": {
+    "borrowers": 200,
+    "loanProducts": 3,
+    "loans": 200,
+    "loansByStatus": {
+      "ACTIVE": 174,
+      "CLOSED": 26
+    },
+    "totalDeliveries": 5000,
+    "uniqueRepaymentsPosted": 4500,
+    "duplicateDeliveriesHandled": 500,
+    "duplicateBreakdown": {
+      "idempotentReplaySameKey": 500,
+      "duplicateEventDifferentKey": 0
+    },
+    "outOfOrderUniqueEventsDetected": 459,
+    "outOfOrderExpectedByGenerator": 459,
+    "failedOrRejectedDeliveries": 0,
+    "failures": [],
+    "transportRetries": 0
+  },
+  "ledger": {
+    "d": "3223242120",
+    "c": "3223242120",
+    "diff": "0",
+    "unbalanced": 0
+  },
+  "checks": {
+    "classificationsSumTo5000": true,
+    "postedEqualsUniqueEvents": true,
+    "duplicatesHandledEqualsDuplicateDeliveries": true,
+    "everyDuplicateDeliveryWasNotPosted": true,
+    "noFailedDeliveries": true,
+    "dbRepaymentsEqualsPosted": true,
+    "dbDistinctEventIdsEqualsPosted": true,
+    "dbOutOfOrderEqualsHttpOutOfOrder": true,
+    "repaymentAmountEqualsDatasetUniqueAmount": true,
+    "deliveryLogMatches": true,
+    "globalLedgerBalanced": true,
+    "zeroUnbalancedJournals": true,
+    "allLoansReconciled": true,
+    "independentSqlVerificationPassed": true,
+    "noAccrualErrors": true
+  }
+}
+
+<== Original 5,000-event replay through the REST API: PASS (16s)
+
+==> Independent SQL verification of the replay database (loan_ledger_replay_20261211100542)
+$ bash -c verify loan_ledger_replay_20261211100542 replay
+{
+  "database": "loan_ledger_replay_20261211100542",
+  "pass": true,
+  "sqlChecks": {
+    "global_debits": "3223242120",
+    "global_credits": "3223242120",
+    "unbalanced_txns": "0",
+    "txns_lt2": "0",
+    "non_positive_entries": "0",
+    "repayments_without_journal": "0",
+    "repayments_alloc_mismatch": "0",
+    "overlapping_accruals": "0",
+    "duplicate_event_ids": "0",
+    "negative_receivables": "0",
+    "reversals_not_mirrored": "0",
+    "reversals_of_unsupported_journals": "0",
+    "repayment_reversals_without_journal": "0",
+    "closed_loans_with_receivables": "0"
+  },
+  "trialBalance": {
+    "totalDebitsPaise": "3223242120",
+    "totalCreditsPaise": "3223242120",
+    "differencePaise": "0",
+    "unbalancedTransactionCount": 0,
+    "journalTransactionCount": 8957
+  },
+  "loans": {
+    "checked": 200,
+    "reconciled": 200,
+    "mismatches": 0
+  }
+}
+
+<== Independent SQL verification of the replay database (loan_ledger_replay_20261211100542): PASS (0s)
+
+==> Adversarial 5,000-request replay
+$ npm run replay:adversarial
+
+> loan-account-ledger-service@1.0.0 replay:adversarial
+> ts-node --transpile-only scripts/adversarial-replay.ts
+
+[adversarial] scenario: 5000 requests in 4475 steps, anchor 2026-12-10
+[adversarial] starting application on :3102 against loan_ledger_adversarial_replay_20261211100558 (cron disabled)
+[adversarial] setup: 260 borrowers, 420 loans (400 disbursed) in 0.7s; schedule totals match the model
+[adversarial] stream done in 3.6s
+[adversarial] mismatches: 0; out-of-order mismatches: 0; system failures: 0
+[adversarial] failed checks: []
+[adversarial] all checks passed: true
+
+<== Adversarial 5,000-request replay: PASS (8s)
+
+==> Independent SQL verification of the adversarial database (loan_ledger_adversarial_replay_20261211100558)
+$ bash -c verify loan_ledger_adversarial_replay_20261211100558 adversarial
+{
+  "database": "loan_ledger_adversarial_replay_20261211100558",
+  "pass": true,
+  "sqlChecks": {
+    "global_debits": "9597675049",
+    "global_credits": "9597675049",
+    "unbalanced_txns": "0",
+    "txns_lt2": "0",
+    "non_positive_entries": "0",
+    "repayments_without_journal": "0",
+    "repayments_alloc_mismatch": "0",
+    "overlapping_accruals": "0",
+    "duplicate_event_ids": "0",
+    "negative_receivables": "0",
+    "reversals_not_mirrored": "0",
+    "reversals_of_unsupported_journals": "0",
+    "repayment_reversals_without_journal": "0",
+    "closed_loans_with_receivables": "0"
+  },
+  "trialBalance": {
+    "totalDebitsPaise": "9597675049",
+    "totalCreditsPaise": "9597675049",
+    "differencePaise": "0",
+    "unbalancedTransactionCount": 0,
+    "journalTransactionCount": 5251
+  },
+  "loans": {
+    "checked": 400,
+    "reconciled": 400,
+    "mismatches": 0
+  }
+}
+
+<== Independent SQL verification of the adversarial database (loan_ledger_adversarial_replay_20261211100558): PASS (0s)
+
+==> Adversarial checker self-test (3 corrupted predictions must be detected)
+$ npm run replay:adversarial -- --self-test
+
+> loan-account-ledger-service@1.0.0 replay:adversarial
+> ts-node --transpile-only scripts/adversarial-replay.ts --self-test
+
+[adversarial] SELF-TEST: corrupted predictions of steps 376, 379, 378
+[adversarial] scenario: 5000 requests in 4475 steps, anchor 2026-12-10
+[adversarial] starting application on :3102 against loan_ledger_adversarial_replay_20261211100606 (cron disabled)
+[adversarial] setup: 260 borrowers, 420 loans (400 disbursed) in 0.7s; schedule totals match the model
+[adversarial] stream done in 3.5s
+[adversarial] SELF-TEST: corrupted [376,379,378], flagged [376,378,379] -> checker works
+
+<== Adversarial checker self-test (3 corrupted predictions must be detected): PASS (7s)
+
+==> Docker Compose: project loanledger-verify-20261211153614 has no existing volume (fresh database)
+$ bash -c ! docker volume inspect loanledger-verify-20261211153614_pgdata > /dev/null 2>&1 && echo 'no volume named loanledger-verify-20261211153614_pgdata before start'
+no volume named loanledger-verify-20261211153614_pgdata before start
+
+<== Docker Compose: project loanledger-verify-20261211153614 has no existing volume (fresh database): PASS (0s)
+
+==> Docker Compose: build images without cache
+$ docker compose -p loanledger-verify-20261211153614 build --no-cache
+ Image loanledger-verify-20261211153614-api Building 
+ Image loanledger-verify-20261211153614-web Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.18kB done
+#1 DONE 0.0s
+
+#2 [api internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.09kB done
+#2 DONE 0.0s
+
+#3 [web internal] load build definition from Dockerfile
+#3 transferring dockerfile: 641B done
+#3 DONE 0.0s
+
+#4 [web] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#4 DONE 1.6s
+
+#5 [web] docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#5 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.0s done
+#5 CACHED
+
+#6 [api internal] load metadata for docker.io/library/node:24-bookworm-slim
+#6 DONE 1.8s
+
+#7 [api internal] load .dockerignore
+#7 transferring context: 141B done
+#7 DONE 0.0s
+
+#8 [web internal] load .dockerignore
+#8 transferring context: 139B done
+#8 DONE 0.0s
+
+#9 [api internal] load build context
+#9 transferring context: 13.32kB done
+#9 DONE 0.0s
+
+#10 [api build  1/10] FROM docker.io/library/node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#10 resolve docker.io/library/node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 done
+#10 DONE 0.0s
+
+#11 [web build  2/10] WORKDIR /app
+#11 CACHED
+
+#12 [web internal] load build context
+#12 transferring context: 4.20kB done
+#12 DONE 0.0s
+
+#13 [web build 3/6] COPY package.json package-lock.json ./
+#13 DONE 0.0s
+
+#14 [web build 4/6] RUN npm ci
+#14 ...
+
+#15 [api build  3/10] RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+#15 1.368 Get:1 http://deb.debian.org/debian bookworm InRelease [151 kB]
+#15 1.793 Get:2 http://deb.debian.org/debian bookworm-updates InRelease [55.4 kB]
+#15 1.975 Get:3 http://deb.debian.org/debian-security bookworm-security InRelease [34.8 kB]
+#15 2.101 Get:4 http://deb.debian.org/debian bookworm/main arm64 Packages [8689 kB]
+#15 6.504 Get:5 http://deb.debian.org/debian bookworm-updates/main arm64 Packages [6936 B]
+#15 6.546 Get:6 http://deb.debian.org/debian-security bookworm-security/main arm64 Packages [389 kB]
+#15 7.066 Fetched 9327 kB in 7s (1342 kB/s)
+#15 7.066 Reading package lists...
+#15 7.293 Reading package lists...
+#15 7.515 Building dependency tree...
+#15 7.577 Reading state information...
+#15 7.642 The following additional packages will be installed:
+#15 7.642   libssl3
+#15 7.642 Suggested packages:
+#15 7.642   ca-certificates
+#15 7.651 The following NEW packages will be installed:
+#15 7.651   libssl3 openssl
+#15 7.712 0 upgraded, 2 newly installed, 0 to remove and 16 not upgraded.
+#15 7.712 Need to get 3239 kB of archives.
+#15 7.712 After this operation, 8544 kB of additional disk space will be used.
+#15 7.712 Get:1 http://deb.debian.org/debian-security bookworm-security/main arm64 libssl3 arm64 3.0.22-1~deb12u2 [1829 kB]
+#15 9.469 Get:2 http://deb.debian.org/debian-security bookworm-security/main arm64 openssl arm64 3.0.22-1~deb12u2 [1410 kB]
+#15 10.27 debconf: delaying package configuration, since apt-utils is not installed
+#15 10.28 Fetched 3239 kB in 3s (1257 kB/s)
+#15 10.29 Selecting previously unselected package libssl3:arm64.
+#15 10.29 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6090 files and directories currently installed.)
+#15 10.29 Preparing to unpack .../libssl3_3.0.22-1~deb12u2_arm64.deb ...
+#15 10.29 Unpacking libssl3:arm64 (3.0.22-1~deb12u2) ...
+#15 10.37 Selecting previously unselected package openssl.
+#15 10.37 Preparing to unpack .../openssl_3.0.22-1~deb12u2_arm64.deb ...
+#15 10.37 Unpacking openssl (3.0.22-1~deb12u2) ...
+#15 10.43 Setting up libssl3:arm64 (3.0.22-1~deb12u2) ...
+#15 10.44 Setting up openssl (3.0.22-1~deb12u2) ...
+#15 10.44 Processing triggers for libc-bin (2.36-9+deb12u14) ...
+#15 DONE 10.6s
+
+#14 [web build 4/6] RUN npm ci
+#14 ...
+
+#16 [api build  4/10] COPY package.json package-lock.json ./
+#16 DONE 0.0s
+
+#17 [api build  5/10] COPY prisma ./prisma
+#17 DONE 0.0s
+
+#18 [api build  6/10] RUN npm ci
+#18 1.512 npm warn deprecated uuid@8.3.2: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+#18 9.808 npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+#18 10.18 npm warn deprecated har-validator@5.1.5: this library is no longer supported
+#18 10.25 npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+#18 ...
+
+#14 [web build 4/6] RUN npm ci
+#14 13.75 npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+#14 ...
+
+#18 [api build  6/10] RUN npm ci
+#18 14.72 npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+#18 24.71 npm warn deprecated uuid@3.4.0: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+#18 35.03 npm warn deprecated @faker-js/faker@5.5.3: Please update to a newer version.
+#18 ...
+
+#14 [web build 4/6] RUN npm ci
+#14 87.67 
+#14 87.67 added 505 packages, and audited 512 packages in 1m
+#14 87.67 
+#14 87.67 172 packages are looking for funding
+#14 87.67   run `npm fund` for details
+#14 87.67 
+#14 87.67 found 0 vulnerabilities
+#14 87.67 npm notice
+#14 87.67 npm notice New major version of npm available! 11.21.3 -> 12.2.3
+#14 87.67 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#14 87.67 npm notice To update run: npm install -g npm@12.2.3
+#14 87.67 npm notice
+#14 DONE 88.1s
+
+#18 [api build  6/10] RUN npm ci
+#18 ...
+
+#19 [web build 5/6] COPY . .
+#19 DONE 0.1s
+
+#20 [web build 6/6] RUN npm run build
+#20 0.126 
+#20 0.126 > loan-ledger-console@1.0.0 build
+#20 0.126 > next build
+#20 0.126 
+#20 0.251 ▲ Next.js 16.5.1 (Turbopack)
+#20 0.291 ✓ Running next.config.ts took 39ms
+#20 0.298 Attention: Next.js now collects completely anonymous telemetry regarding usage.
+#20 0.298 This information is used to shape Next.js' roadmap and prioritize features.
+#20 0.298 You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+#20 0.298 https://nextjs.org/telemetry
+#20 0.298 
+#20 0.313 
+#20 0.326   Creating an optimized production build ...
+#20 1.585 ✓ Compiled successfully in 1258ms
+#20 1.589   Running TypeScript ...
+#20 ...
+
+#18 [api build  6/10] RUN npm ci
+#18 80.13 
+#18 80.13 added 699 packages, and audited 700 packages in 1m
+#18 80.13 
+#18 80.13 137 packages are looking for funding
+#18 80.13   run `npm fund` for details
+#18 80.15 
+#18 80.15 28 vulnerabilities (23 moderate, 5 high)
+#18 80.15 
+#18 80.15 To address all issues (including breaking changes), run:
+#18 80.15   npm audit fix --force
+#18 80.15 
+#18 80.15 Run `npm audit` for details.
+#18 80.15 npm warn install-scripts 4 packages have install scripts not yet covered by allowScripts:
+#18 80.15 npm warn install-scripts   @prisma/client@6.19.3 (postinstall: node scripts/postinstall.js)
+#18 80.15 npm warn install-scripts   @prisma/engines@6.19.3 (postinstall: node scripts/postinstall.js)
+#18 80.15 npm warn install-scripts   @scarf/scarf@1.4.0 (postinstall: node ./report.js)
+#18 80.15 npm warn install-scripts   prisma@6.19.3 (preinstall: node scripts/preinstall-entry.js)
+#18 80.15 npm warn install-scripts
+#18 80.15 npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+#18 80.15 npm notice
+#18 80.15 npm notice New major version of npm available! 11.21.3 -> 12.2.3
+#18 80.15 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#18 80.15 npm notice To update run: npm install -g npm@12.2.3
+#18 80.15 npm notice
+#18 DONE 80.3s
+
+#21 [api build  7/10] COPY tsconfig.json tsconfig.build.json ./
+#21 DONE 0.1s
+
+#20 [web build 6/6] RUN npm run build
+#20 ...
+
+#22 [api build  8/10] COPY src ./src
+#22 DONE 0.0s
+
+#23 [api build  9/10] COPY scripts ./scripts
+#23 DONE 0.0s
+
+#24 [api build 10/10] RUN npm run build
+#24 0.118 
+#24 0.118 > loan-account-ledger-service@1.0.0 build
+#24 0.118 > prisma generate && tsc -p tsconfig.build.json
+#24 0.118 
+#24 0.402 warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+#24 0.402 For more information, see: https://pris.ly/prisma-config
+#24 0.402 
+#24 0.482 Prisma schema loaded from prisma/schema.prisma
+#24 0.688 
+#24 0.688 ✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 113ms
+#24 0.688 
+#24 0.688 Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+#24 0.688 
+#24 0.688 Tip: Need your database queries to be 1000x faster? Accelerate offers you that and more: https://pris.ly/tip-2-accelerate
+#24 0.688 
+#24 ...
+
+#20 [web build 6/6] RUN npm run build
+#20 3.569   Finished TypeScript in 1979ms ...
+#20 3.572   Collecting page data using 9 workers ...
+#20 3.787   Generating static pages using 9 workers (0/12) ...
+#20 3.900   Generating static pages using 9 workers (3/12) 
+#20 3.901   Generating static pages using 9 workers (6/12) 
+#20 3.928   Generating static pages using 9 workers (9/12) 
+#20 3.931 ✓ Generating static pages using 9 workers (12/12) in 145ms
+#20 3.933   Finalizing page optimization ...
+#20 4.129 
+#20 4.130 Route (app)
+#20 4.130 ┌ ○ /
+#20 4.130 ├ ○ /_not-found
+#20 4.130 ├ ƒ /api/backend/[...path]
+#20 4.130 ├ ƒ /api/session
+#20 4.130 ├ ○ /audit
+#20 4.130 ├ ○ /borrowers
+#20 4.130 ├ ƒ /borrowers/[id]
+#20 4.130 ├ ○ /ledger
+#20 4.130 ├ ○ /loans
+#20 4.130 ├ ƒ /loans/[id]
+#20 4.130 ├ ○ /loans/new
+#20 4.130 ├ ○ /login
+#20 4.130 ├ ○ /overdue
+#20 4.130 ├ ○ /reconciliation
+#20 4.130 └ ○ /repayments
+#20 4.130 
+#20 4.130 
+#20 4.130 ○  (Static)   prerendered as static content
+#20 4.130 ƒ  (Dynamic)  server-rendered on demand
+#20 4.130 
+#20 DONE 4.3s
+
+#25 [web runtime 3/4] COPY --from=build /app/.next/standalone ./
+#25 DONE 0.2s
+
+#24 [api build 10/10] RUN npm run build
+#24 ...
+
+#26 [web runtime 4/4] COPY --from=build /app/.next/static ./.next/static
+#26 DONE 0.0s
+
+#24 [api build 10/10] RUN npm run build
+#24 DONE 2.1s
+
+#27 [web] exporting to image
+#27 exporting layers
+#27 exporting layers 1.1s done
+#27 exporting manifest sha256:7ddffb75609066104bbaef8b7c66c24f4f48d0f6b03a913f525364fc6e29d491 done
+#27 exporting config sha256:eb46e85da0bc4ede9e124423aab9d1cf62a67539209b7b3f84c37c9d633a1b17 done
+#27 exporting attestation manifest sha256:900d48d4f071a433e76ce7d4f3223c998d2fa0ba70721896440f7151aca83fb2 done
+#27 exporting manifest list sha256:cd990e10f010f25a2548d43d25b004721a429f35fd0d29af1609179df6ce4984 done
+#27 naming to docker.io/library/loanledger-verify-20261211153614-web:latest done
+#27 unpacking to docker.io/library/loanledger-verify-20261211153614-web:latest
+#27 unpacking to docker.io/library/loanledger-verify-20261211153614-web:latest 0.3s done
+#27 DONE 1.4s
+
+#28 [web] resolving provenance for metadata file
+#28 DONE 0.0s
+
+#29 [api runtime 4/7] COPY --from=build /app/node_modules ./node_modules
+#29 DONE 1.9s
+
+#30 [api runtime 5/7] COPY --from=build /app/dist ./dist
+#30 DONE 0.1s
+
+#31 [api runtime 6/7] COPY --from=build /app/prisma ./prisma
+#31 DONE 0.0s
+
+#32 [api runtime 7/7] COPY package.json ./
+#32 DONE 0.0s
+
+#33 [api] exporting to image
+#33 exporting layers 7.9s done
+#33 exporting manifest sha256:ba58eb508211d131b2095f66ef831031f1b74f2f320f82f365e4cd8697808f9e done
+#33 exporting config sha256:1bf45d9b6821ee8dcc15c48a4bd76634eda6ef176094da03bffff52b474f68f7 done
+#33 exporting attestation manifest sha256:31f6855c4473ec6ce20c95403646d79116a9bd0d9b0ec0dc655927e56450af58 done
+#33 exporting manifest list sha256:0b18c4297c5b9551c17a2aefbc2f6b1df77782cd7850875eeb50f7207f6393fc done
+#33 naming to docker.io/library/loanledger-verify-20261211153614-api:latest done
+#33 unpacking to docker.io/library/loanledger-verify-20261211153614-api:latest
+#33 unpacking to docker.io/library/loanledger-verify-20261211153614-api:latest 2.3s done
+#33 DONE 10.3s
+
+#34 [api] resolving provenance for metadata file
+#34 DONE 0.0s
+ Image loanledger-verify-20261211153614-api Built 
+ Image loanledger-verify-20261211153614-web Built 
+
+<== Docker Compose: build images without cache: PASS (111s)
+
+==> Docker Compose: start PostgreSQL + API + console on a new volume
+$ docker compose -p loanledger-verify-20261211153614 up -d
+ Network loanledger-verify-20261211153614_default Creating 
+ Volume loanledger-verify-20261211153614_pgdata Creating 
+ Volume loanledger-verify-20261211153614_pgdata Creating 
+ Network loanledger-verify-20261211153614_default Creating 
+ Volume loanledger-verify-20261211153614_pgdata Created 
+ Volume loanledger-verify-20261211153614_pgdata Created 
+ Network loanledger-verify-20261211153614_default Created 
+ Network loanledger-verify-20261211153614_default Created 
+ Container loanledger-verify-20261211153614-db-1 Creating 
+ Container loanledger-verify-20261211153614-db-1 Created 
+ Container loanledger-verify-20261211153614-api-1 Creating 
+ Container loanledger-verify-20261211153614-api-1 Created 
+ Container loanledger-verify-20261211153614-web-1 Creating 
+ Container loanledger-verify-20261211153614-web-1 Created 
+ Container loanledger-verify-20261211153614-db-1 Starting 
+ Container loanledger-verify-20261211153614-db-1 Started 
+ Container loanledger-verify-20261211153614-db-1 Waiting 
+ Container loanledger-verify-20261211153614-db-1 Healthy 
+ Container loanledger-verify-20261211153614-api-1 Starting 
+ Container loanledger-verify-20261211153614-api-1 Started 
+ Container loanledger-verify-20261211153614-api-1 Waiting 
+ Container loanledger-verify-20261211153614-api-1 Healthy 
+ Container loanledger-verify-20261211153614-web-1 Starting 
+ Container loanledger-verify-20261211153614-web-1 Started 
+
+<== Docker Compose: start PostgreSQL + API + console on a new volume: PASS (8s)
+
+==> Docker Compose: images and volume
+$ bash -c docker compose -p loanledger-verify-20261211153614 images; docker volume inspect loanledger-verify-20261211153614_pgdata --format '{{.Name}} created {{.CreatedAt}}'
+CONTAINER                                REPOSITORY                             TAG                 PLATFORM            IMAGE ID            SIZE                CREATED
+loanledger-verify-20261211153614-api-1   loanledger-verify-20261211153614-api   latest              linux/arm64         0b18c4297c5b        981MB               18 seconds ago
+loanledger-verify-20261211153614-db-1    postgres                               17                  linux/arm64/v8      97fb53376be3        690MB               2 weeks ago
+loanledger-verify-20261211153614-web-1   loanledger-verify-20261211153614-web   latest              linux/arm64         cd990e10f010        430MB               22 seconds ago
+loanledger-verify-20261211153614_pgdata created 2026-12-11T10:08:05Z
+
+<== Docker Compose: images and volume: PASS (0s)
+
+==> Docker Compose: all migrations applied to the empty database
+$ bash -c L=$(docker compose -p loanledger-verify-20261211153614 logs api 2>&1); echo "$L" | grep -E 'migrations found|Applying migration|successfully applied'; echo "$L" | grep -q 'All migrations have been successfully applied'
+api-1  | 3 migrations found in prisma/migrations
+api-1  | Applying migration `20261211014621_init`
+api-1  | Applying migration `20261211014622_integrity_constraints`
+api-1  | Applying migration `20261211100000_repayment_reversals`
+api-1  | All migrations have been successfully applied.
+
+<== Docker Compose: all migrations applied to the empty database: PASS (0s)
+
+==> Docker Compose: API health
+$ curl -sf http://localhost:3200/api/v1/health
+{"status":"ok","database":"up","time":"2026-12-11T10:08:13.639Z"}
+<== Docker Compose: API health: PASS (0s)
+
+==> Docker Compose: console serves the sign-in page
+$ bash -c curl -sf -o /dev/null -w "%{http_code}\n" http://localhost:3300/login
+200
+
+<== Docker Compose: console serves the sign-in page: PASS (0s)
+
+==> Docker Compose: Postman collection via Newman
+$ npx ts-node --transpile-only scripts/run-postman.ts --base-url http://localhost:3200
+newman
+
+Loan Account & Ledger Service
+
+Folder 0. Health & authentication
+Sub-folder Health check
+  GET http://localhost:3200/api/v1/health [200 OK, 1kB, 20ms]
+  Pass  status 200
+  Pass  db up
+
+Sub-folder Login as loan officer
+  POST http://localhost:3200/api/v1/auth/login [200 OK, 1.4kB, 92ms]
+  Pass  status 200
+
+Sub-folder Login as manager
+  POST http://localhost:3200/api/v1/auth/login [200 OK, 1.38kB, 59ms]
+  Pass  status 200
+
+Sub-folder Login as auditor
+  POST http://localhost:3200/api/v1/auth/login [200 OK, 1.38kB, 57ms]
+  Pass  status 200
+
+Sub-folder Login with wrong password (401)
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 59ms]
+  Pass  status 401
+
+Sub-folder Who am I
+  GET http://localhost:3200/api/v1/auth/me [200 OK, 1.03kB, 3ms]
+  Pass  status 200
+  Pass  role
+
+Folder 1. Products & borrowers
+Sub-folder List loan products
+  GET http://localhost:3200/api/v1/loan-products [200 OK, 2.23kB, 3ms]
+  Pass  status 200
+  Pass  3 products
+
+Sub-folder Get product by code
+  GET http://localhost:3200/api/v1/loan-products/MONTHLY_EMI [200 OK, 1.38kB, 3ms]
+  Pass  status 200
+  Pass  reducing balance
+
+Sub-folder Create borrower
+  POST http://localhost:3200/api/v1/borrowers [201 Created, 1.24kB, 6ms]
+  Pass  status 201
+
+Sub-folder Get borrower
+  GET http://localhost:3200/api/v1/borrowers/ea900ea7-6994-474e-8745-49a34bfca3f8 [200 OK, 1.25kB, 5ms]
+  Pass  status 200
+
+Sub-folder List borrowers (paginated)
+  GET http://localhost:3200/api/v1/borrowers?page=1&pageSize=10 [200 OK, 1.28kB, 17ms]
+  Pass  status 200
+  Pass  paged
+
+Sub-folder Auditor cannot create borrower (403)
+  POST http://localhost:3200/api/v1/borrowers [403 Forbidden, 1.16kB, 5ms]
+  Pass  status 403
+
+Folder 2. Loan lifecycle
+Sub-folder Create loan (MONTHLY_EMI, INR 1,00,000, 12 months)
+  POST http://localhost:3200/api/v1/loans [201 Created, 1.88kB, 8ms]
+  Pass  status 201
+  Pass  CREATED
+
+Sub-folder Schedule preview before disbursement
+  GET http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/schedule [200 OK, 3.41kB, 7ms]
+  Pass  status 200
+  Pass  preview
+  Pass  principal sums
+
+Sub-folder Officer cannot disburse (403)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/disburse [403 Forbidden, 1.21kB, 4ms]
+  Pass  status 403
+
+Sub-folder Disburse loan (manager)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/disburse [200 OK, 2.04kB, 16ms]
+  Pass  status 200
+  Pass  ACTIVE
+
+Sub-folder Disburse again is rejected (409)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/disburse [409 Conflict, 1.21kB, 4ms]
+  Pass  status 409
+  Pass  code
+
+Sub-folder Get loan
+  GET http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06 [200 OK, 2.17kB, 5ms]
+  Pass  status 200
+
+Sub-folder List loans
+  GET http://localhost:3200/api/v1/loans?status=ACTIVE&page=1&pageSize=10 [200 OK, 2.17kB, 5ms]
+  Pass  status 200
+
+Sub-folder Repayment schedule
+  GET http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/schedule [200 OK, 5.52kB, 7ms]
+  Pass  status 200
+  Pass  12 instalments
+  Pass  EMI 9168.00
+
+Folder 3. Idempotent repayments
+Sub-folder Post repayment (Idempotency-Key)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/repayments [201 Created, 1.65kB, 15ms]
+  Pass  status 201
+  Pass  first delivery is not a replay
+
+Sub-folder Retry same request (replayed, posted once)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/repayments [201 Created, 1.71kB, 5ms]
+  Pass  status 201
+  Pass  replayed header
+  Pass  same repayment
+
+Sub-folder Same key, different payload (409)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/repayments [409 Conflict, 1.23kB, 7ms]
+  Pass  status 409
+  Pass  code
+
+Sub-folder Negative amount rejected (400)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/repayments [400 Bad Request, 1.29kB, 4ms]
+  Pass  status 400
+
+Sub-folder Missing Idempotency-Key rejected (400)
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/repayments [400 Bad Request, 1.21kB, 2ms]
+  Pass  status 400
+
+Sub-folder Repayment history
+  GET http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/repayments [200 OK, 2.07kB, 4ms]
+  Pass  status 200
+  Pass  exactly one posted
+
+Sub-folder Get repayment with allocations and journal
+  GET http://localhost:3200/api/v1/repayments/c3174423-8380-4d74-b2a5-361f6bb211c1 [200 OK, 3.44kB, 4ms]
+  Pass  status 200
+
+Sub-folder Outstanding balance (ledger-derived)
+  GET http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/balance [200 OK, 1.35kB, 5ms]
+  Pass  status 200
+  Pass  source ledger
+
+Folder 4. Ledger, accruals & audit
+Sub-folder Chart of accounts
+  GET http://localhost:3200/api/v1/ledger/accounts [200 OK, 1.97kB, 3ms]
+  Pass  status 200
+
+Sub-folder Loan journal transactions
+  GET http://localhost:3200/api/v1/ledger/transactions?loanId=a5d24910-3892-49a3-8f86-9f8ee3fa8e06 [200 OK, 4.31kB, 6ms]
+  Pass  status 200
+  Pass  every journal balances
+
+Sub-folder Get journal transaction
+  GET http://localhost:3200/api/v1/ledger/transactions/ceb0fed8-b69f-42b6-8443-009f32f0345c [200 OK, 2.37kB, 8ms]
+  Pass  status 200
+
+Sub-folder Ledger entries for loan
+  GET http://localhost:3200/api/v1/ledger/entries?loanId=a5d24910-3892-49a3-8f86-9f8ee3fa8e06 [200 OK, 3.08kB, 8ms]
+  Pass  status 200
+
+Sub-folder Trial balance
+  GET http://localhost:3200/api/v1/ledger/trial-balance [200 OK, 2.34kB, 7ms]
+  Pass  status 200
+  Pass  balanced
+  Pass  difference zero
+
+Sub-folder Reconciliation
+  GET http://localhost:3200/api/v1/ledger/reconciliation?loanId=a5d24910-3892-49a3-8f86-9f8ee3fa8e06 [200 OK, 2.97kB, 9ms]
+  Pass  status 200
+  Pass  reconciled
+
+Sub-folder Officer cannot read ledger (403)
+  GET http://localhost:3200/api/v1/ledger/trial-balance [403 Forbidden, 1.18kB, 4ms]
+  Pass  status 403
+
+Sub-folder Run accrual job manually (manager, defaults to yesterday)
+  POST http://localhost:3200/api/v1/accruals/run [200 OK, 1.24kB, 7ms]
+  Pass  status 200
+  Pass  no errors
+
+Sub-folder Accrual runs
+  GET http://localhost:3200/api/v1/accruals/runs [200 OK, 1.23kB, 4ms]
+  Pass  status 200
+
+Sub-folder Loan accrual records
+  GET http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/accruals [200 OK, 1.46kB, 7ms]
+  Pass  status 200
+
+Sub-folder Audit trail for the loan
+  GET http://localhost:3200/api/v1/audit-logs?entityType=Loan&entityId=a5d24910-3892-49a3-8f86-9f8ee3fa8e06 [200 OK, 2.65kB, 6ms]
+  Pass  status 200
+  Pass  created + disbursed recorded
+
+Folder 5. Reversal, reports & security
+Sub-folder Officer cannot reverse a repayment (403)
+  POST http://localhost:3200/api/v1/repayments/c3174423-8380-4d74-b2a5-361f6bb211c1/reversal [403 Forbidden, 1.22kB, 6ms]
+  Pass  status 403
+
+Sub-folder Reversal without a meaningful reason (400)
+  POST http://localhost:3200/api/v1/repayments/c3174423-8380-4d74-b2a5-361f6bb211c1/reversal [400 Bad Request, 1.26kB, 6ms]
+  Pass  status 400
+  Pass  validation error
+
+Sub-folder Reverse repayment (manager)
+  POST http://localhost:3200/api/v1/repayments/c3174423-8380-4d74-b2a5-361f6bb211c1/reversal [201 Created, 1.8kB, 26ms]
+  Pass  status 201
+  Pass  reverses the posted repayment
+  Pass  original journal untouched, new reversal journal posted
+  Pass  allocations released: principal fully outstanding again
+
+Sub-folder Reversal journal mirrors the original
+  GET http://localhost:3200/api/v1/ledger/transactions/11f250fa-8db5-4158-8fee-63de869c3222 [200 OK, 2.54kB, 8ms]
+  Pass  status 200
+  Pass  type REVERSAL linked to the original
+  Pass  balanced: debits equal credits
+  Pass  cash is credited back
+
+Sub-folder Reverse the same repayment again (409)
+  POST http://localhost:3200/api/v1/repayments/c3174423-8380-4d74-b2a5-361f6bb211c1/reversal [409 Conflict, 1.32kB, 7ms]
+  Pass  status 409
+  Pass  already reversed
+
+Sub-folder Retry of the original delivery after reversal is still a replay
+  POST http://localhost:3200/api/v1/loans/a5d24910-3892-49a3-8f86-9f8ee3fa8e06/repayments [201 Created, 1.71kB, 9ms]
+  Pass  status 201
+  Pass  replayed, not re-posted
+  Pass  same repayment id
+
+Sub-folder Search repayments: reversed only
+  GET http://localhost:3200/api/v1/repayments?loanId=a5d24910-3892-49a3-8f86-9f8ee3fa8e06&reversed=true [200 OK, 2.06kB, 7ms]
+  Pass  status 200
+  Pass  includes the reversed repayment
+
+Sub-folder Reconciliation still holds after the reversal
+  GET http://localhost:3200/api/v1/ledger/reconciliation [200 OK, 2.98kB, 6ms]
+  Pass  status 200
+  Pass  reconciled
+  Pass  zero difference
+
+Sub-folder Portfolio summary (all roles)
+  GET http://localhost:3200/api/v1/reports/portfolio-summary [200 OK, 3.37kB, 19ms]
+  Pass  status 200
+  Pass  money as strings
+  Pass  counts the reversal
+
+Sub-folder Overdue instalments report
+  GET http://localhost:3200/api/v1/reports/overdue-installments?minDaysPastDue=1&page=1&pageSize=10 [200 OK, 1kB, 6ms]
+  Pass  status 200
+  Pass  paginated
+
+Sub-folder Refused requests are audited
+  GET http://localhost:3200/api/v1/audit-logs?action=AUTHORIZATION_DENIED&page=1&pageSize=50 [200 OK, 2.64kB, 3ms]
+  Pass  status 200
+  Pass  403s from this run are recorded
+  Pass  no token or password stored
+
+Sub-folder Correlation id and security headers
+  GET http://localhost:3200/api/v1/health [200 OK, 979B, 2ms]
+  Pass  status 200
+  Pass  echoes a safe X-Request-Id
+  Pass  nosniff
+  Pass  no X-Powered-By
+
+Sub-folder Login is rate limited after repeated failures (429)
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 57ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 56ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 56ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 56ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 60ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 61ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 56ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 57ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 60ms]
+  POST http://localhost:3200/api/v1/auth/login [401 Unauthorized, 1.14kB, 56ms]
+  POST http://localhost:3200/api/v1/auth/login [429 Too Many Requests, 1.19kB, 2ms]
+  Pass  status 429
+  Pass  Retry-After header
+  Pass  code
+
+-----------------------------------------------------------------
+|                         |         executed |           failed |
+--------------------------+------------------+-------------------
+|              iterations |                1 |                0 |
+--------------------------+------------------+-------------------
+|                requests |               62 |                0 |
+--------------------------+------------------+-------------------
+|            test-scripts |               52 |                0 |
+--------------------------+------------------+-------------------
+|      prerequest-scripts |                2 |                0 |
+--------------------------+------------------+-------------------
+|              assertions |               99 |                0 |
+-----------------------------------------------------------------
+| total run duration: 1991ms                                    |
+-----------------------------------------------------------------
+| total data received: 51.13kB (approx)                         |
+-----------------------------------------------------------------
+| average response time: 19ms [min: 2ms, max: 92ms, s.d.: 23ms] |
+-----------------------------------------------------------------
+(node:4960) [DEP0176] DeprecationWarning: fs.F_OK is deprecated, use fs.constants.F_OK instead
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+<== Docker Compose: Postman collection via Newman: PASS (3s)
+
+==> Docker Compose: browser workflows against the containerised console
+$ bash -c set -a; . ./.env; set +a; cd frontend && CONSOLE_URL=http://localhost:3300 npx playwright test
+
+Running 8 tests using 1 worker
+
+  ✓  1 [desktop] › e2e/workflows.spec.ts:7:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › officer creates a borrower and a loan; manager disburses; officer repays; manager reverses; auditor sees the trail (4.3s)
+  ✓  2 [desktop] › e2e/workflows.spec.ts:86:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › role-specific navigation and refused pages (823ms)
+  ✓  3 [desktop] › e2e/workflows.spec.ts:104:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › search, filters and pagination on lists (1.4s)
+  ✓  4 [desktop] › e2e/workflows.spec.ts:118:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › wrong password shows a clear error and no session is created (319ms)
+  ✓  5 [desktop] › e2e/workflows.spec.ts:127:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › the session token is an httpOnly cookie that page scripts cannot read @mobile (413ms)
+  -  6 [desktop] › e2e/workflows.spec.ts:139:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › responsive layout: navigation collapses behind a menu button on small screens @mobile
+  ✓  7 [mobile] › e2e/workflows.spec.ts:127:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › the session token is an httpOnly cookie that page scripts cannot read @mobile (528ms)
+  ✓  8 [mobile] › e2e/workflows.spec.ts:139:3 › Loan lifecycle in the browser (real API, real PostgreSQL) › responsive layout: navigation collapses behind a menu button on small screens @mobile (3.1s)
+
+  1 skipped
+  7 passed (12.1s)
+
+<== Docker Compose: browser workflows against the containerised console: PASS (13s)
+
+==> Docker Compose: stop (volume loanledger-verify-20261211153614_pgdata kept)
+$ docker compose -p loanledger-verify-20261211153614 down
+ Container loanledger-verify-20261211153614-web-1 Stopping 
+ Container loanledger-verify-20261211153614-web-1 Stopped 
+ Container loanledger-verify-20261211153614-web-1 Removing 
+ Container loanledger-verify-20261211153614-web-1 Removed 
+ Container loanledger-verify-20261211153614-api-1 Stopping 
+ Container loanledger-verify-20261211153614-api-1 Stopped 
+ Container loanledger-verify-20261211153614-api-1 Removing 
+ Container loanledger-verify-20261211153614-api-1 Removed 
+ Container loanledger-verify-20261211153614-db-1 Stopping 
+ Container loanledger-verify-20261211153614-db-1 Stopped 
+ Container loanledger-verify-20261211153614-db-1 Removing 
+ Container loanledger-verify-20261211153614-db-1 Removed 
+ Network loanledger-verify-20261211153614_default Removing 
+ Network loanledger-verify-20261211153614_default Removed 
+
+<== Docker Compose: stop (volume loanledger-verify-20261211153614_pgdata kept): PASS (3s)
+
+==> Secret scan of committed and generated files
+$ scripts/scan-secrets.sh
+scanned 213 files for 16 secret values and JWT-shaped tokens: clean
+
+<== Secret scan of committed and generated files: PASS (1s)
+
+OVERALL: PASS

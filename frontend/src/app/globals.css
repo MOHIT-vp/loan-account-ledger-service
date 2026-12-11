@@ -1,0 +1,45 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* Ledger-paper palette: cool paper, navy ink, ledger blue; debit oxblood / credit green follow
+   the accounting convention used in printed journals. */
+@theme {
+  --color-paper: #f5f7fa;
+  --color-sheet: #ffffff;
+  --color-ink: #17233a;
+  --color-ink-soft: #4a5872;
+  --color-ink-faint: #7d8aa3;
+  --color-rule: #dbe1ea;
+  --color-rule-strong: #c3ccd9;
+  --color-ledger: #2547a6;
+  --color-ledger-soft: #e8eefb;
+  --color-debit: #9b2140;
+  --color-debit-soft: #f8e9ed;
+  --color-credit: #0d7357;
+  --color-credit-soft: #e3f3ed;
+  --color-late: #a8640c;
+  --color-late-soft: #fbf0dd;
+  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+@layer base {
+  html { color-scheme: light; }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: 'tnum' 1, 'lnum' 1;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible { outline: 2px solid var(--color-ledger); outline-offset: 2px; }
+  h1, h2, h3 { letter-spacing: -0.01em; }
+}
+
+.amount { font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

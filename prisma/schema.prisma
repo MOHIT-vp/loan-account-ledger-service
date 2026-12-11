@@ -1,0 +1,397 @@
+// Loan Account & Ledger Service — PostgreSQL schema.
+//
+// Money convention: every monetary column is BIGINT holding whole paise (1 INR = 100 paise).
+// Rates are integers in basis points (1 bp = 0.01 %). No floating point column stores money.
+// Additional integrity rules (CHECK constraints, ledger balancing trigger, immutability
+// triggers, exclusion constraint on accrual periods) are created in raw SQL inside the
+// migration because Prisma cannot express them; see prisma/migrations/*/migration.sql.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  LOAN_OFFICER
+  MANAGER
+  AUDITOR
+}
+
+enum InterestMethod {
+  FLAT
+  REDUCING_BALANCE
+}
+
+enum RepaymentFrequency {
+  WEEKLY
+  MONTHLY
+}
+
+enum LoanStatus {
+  CREATED
+  ACTIVE
+  CLOSED
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+enum EntryDirection {
+  DEBIT
+  CREDIT
+}
+
+enum LedgerTransactionType {
+  DISBURSEMENT
+  REPAYMENT
+  INTEREST_RECOGNITION
+  ACCRUAL
+  REVERSAL
+}
+
+enum AllocationComponent {
+  PENALTY
+  OVERDUE_INTEREST
+  INTEREST
+  PRINCIPAL
+}
+
+enum ChargeType {
+  CONTRACTUAL_INTEREST
+  OVERDUE_INTEREST
+  PENALTY
+}
+
+enum IdempotencyStatus {
+  COMPLETED
+}
+
+enum DeliveryOutcome {
+  POSTED
+  IDEMPOTENT_REPLAY
+  DUPLICATE_EVENT
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique @db.VarChar(254)
+  fullName     String   @map("full_name") @db.VarChar(200)
+  passwordHash String   @map("password_hash") @db.VarChar(100)
+  role         UserRole
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("users")
+}
+
+model Borrower {
+  id           String    @id @default(uuid()) @db.Uuid
+  borrowerCode String    @unique @map("borrower_code") @db.VarChar(40)
+  fullName     String    @map("full_name") @db.VarChar(200)
+  phone        String    @db.VarChar(20)
+  email        String?   @db.VarChar(254)
+  city         String?   @db.VarChar(100)
+  groupName    String?   @map("group_name") @db.VarChar(100)
+  dateOfBirth  DateTime? @map("date_of_birth") @db.Date
+  createdById  String    @map("created_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  loans        Loan[]
+
+  @@index([fullName])
+  @@map("borrowers")
+}
+
+model LoanProduct {
+  id                     String             @id @default(uuid()) @db.Uuid
+  code                   String             @unique @db.VarChar(40)
+  name                   String             @db.VarChar(120)
+  interestMethod         InterestMethod     @map("interest_method")
+  frequency              RepaymentFrequency
+  annualRateBps          Int                @map("annual_rate_bps")
+  minTerm                Int                @map("min_term")
+  maxTerm                Int                @map("max_term")
+  minPrincipalPaise      BigInt             @map("min_principal_paise")
+  maxPrincipalPaise      BigInt             @map("max_principal_paise")
+  overdueInterestRateBps Int                @map("overdue_interest_rate_bps")
+  penaltyRateBps         Int                @map("penalty_rate_bps")
+  graceDays              Int                @map("grace_days")
+  active                 Boolean            @default(true)
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  loans                  Loan[]
+
+  @@map("loan_products")
+}
+
+/// Contract terms are copied from the product at creation time (snapshot columns + JSON),
+/// so later product changes never alter an existing loan.
+model Loan {
+  id                     String                @id @default(uuid()) @db.Uuid
+  loanNumber             String                @unique @map("loan_number") @db.VarChar(40)
+  borrowerId             String                @map("borrower_id") @db.Uuid
+  productId              String                @map("product_id") @db.Uuid
+  status                 LoanStatus            @default(CREATED)
+  principalPaise         BigInt                @map("principal_paise")
+  interestMethod         InterestMethod        @map("interest_method")
+  frequency              RepaymentFrequency
+  annualRateBps          Int                   @map("annual_rate_bps")
+  termCount              Int                   @map("term_count")
+  overdueInterestRateBps Int                   @map("overdue_interest_rate_bps")
+  penaltyRateBps         Int                   @map("penalty_rate_bps")
+  graceDays              Int                   @map("grace_days")
+  termsSnapshot          Json                  @map("terms_snapshot")
+  createdById            String                @map("created_by") @db.Uuid
+  createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  disbursementDate       DateTime?             @map("disbursement_date") @db.Date
+  disbursedAt            DateTime?             @map("disbursed_at") @db.Timestamptz(3)
+  disbursedById          String?               @map("disbursed_by") @db.Uuid
+  closedAt               DateTime?             @map("closed_at") @db.Timestamptz(3)
+  /// Set only when a repayment reversal reopens a CLOSED loan; the lifecycle trigger requires it.
+  lastReopenReversalId   String?               @map("last_reopen_reversal_id") @db.Uuid
+  borrower               Borrower              @relation(fields: [borrowerId], references: [id])
+  product                LoanProduct           @relation(fields: [productId], references: [id])
+  installments           ScheduleInstallment[]
+  repayments             Repayment[]
+  ledgerTransactions     LedgerTransaction[]
+  ledgerEntries          LedgerEntry[]
+  accrualRecords         AccrualRecord[]
+  repaymentReversals     RepaymentReversal[]
+
+  @@index([borrowerId])
+  @@index([status])
+  @@map("loans")
+}
+
+model ScheduleInstallment {
+  id                  String                @id @default(uuid()) @db.Uuid
+  loanId              String                @map("loan_id") @db.Uuid
+  seq                 Int
+  dueDate             DateTime              @map("due_date") @db.Date
+  openingBalancePaise BigInt                @map("opening_balance_paise")
+  principalPaise      BigInt                @map("principal_paise")
+  interestPaise       BigInt                @map("interest_paise")
+  totalPaise          BigInt                @map("total_paise")
+  closingBalancePaise BigInt                @map("closing_balance_paise")
+  loan                Loan                  @relation(fields: [loanId], references: [id])
+  allocations         RepaymentAllocation[]
+  accrualRecords      AccrualRecord[]
+
+  @@unique([loanId, seq])
+  @@index([loanId, dueDate])
+  @@map("schedule_installments")
+}
+
+model Repayment {
+  id                  String                @id @default(uuid()) @db.Uuid
+  loanId              String                @map("loan_id") @db.Uuid
+  externalEventId     String                @unique @map("external_event_id") @db.VarChar(100)
+  idempotencyKey      String                @map("idempotency_key") @db.VarChar(100)
+  amountPaise         BigInt                @map("amount_paise")
+  occurredAt          DateTime              @map("occurred_at") @db.Timestamptz(3)
+  receivedAt          DateTime              @map("received_at") @db.Timestamptz(3)
+  valueDate           DateTime              @map("value_date") @db.Date
+  outOfOrder          Boolean               @map("out_of_order")
+  requestFingerprint  String                @map("request_fingerprint") @db.Char(64)
+  reference           String?               @db.VarChar(100)
+  ledgerTransactionId String                @unique @map("ledger_transaction_id") @db.Uuid
+  postedById          String                @map("posted_by") @db.Uuid
+  loan                Loan                  @relation(fields: [loanId], references: [id])
+  ledgerTransaction   LedgerTransaction     @relation(fields: [ledgerTransactionId], references: [id])
+  allocations         RepaymentAllocation[]
+  reversal            RepaymentReversal?
+
+  @@index([loanId, occurredAt])
+  @@map("repayments")
+}
+
+model RepaymentAllocation {
+  id            String              @id @default(uuid()) @db.Uuid
+  repaymentId   String              @map("repayment_id") @db.Uuid
+  installmentId String              @map("installment_id") @db.Uuid
+  component     AllocationComponent
+  amountPaise   BigInt              @map("amount_paise")
+  repayment     Repayment           @relation(fields: [repaymentId], references: [id])
+  installment   ScheduleInstallment @relation(fields: [installmentId], references: [id])
+
+  @@unique([repaymentId, installmentId, component])
+  @@index([installmentId])
+  @@map("repayment_allocations")
+}
+
+/// Every delivery of a repayment request (posted, replayed, duplicate or rejected).
+/// Non-financial log used for operational reporting of duplicates / out-of-order events.
+model RepaymentEvent {
+  id              BigInt          @id @default(autoincrement())
+  externalEventId String?         @map("external_event_id") @db.VarChar(100)
+  idempotencyKey  String          @map("idempotency_key") @db.VarChar(100)
+  loanId          String          @map("loan_id") @db.Uuid
+  amountPaise     BigInt?         @map("amount_paise")
+  occurredAt      DateTime?       @map("occurred_at") @db.Timestamptz(3)
+  receivedAt      DateTime        @map("received_at") @db.Timestamptz(3)
+  outcome         DeliveryOutcome
+  outOfOrder      Boolean         @default(false) @map("out_of_order")
+  repaymentId     String?         @map("repayment_id") @db.Uuid
+  httpStatus      Int             @map("http_status")
+  errorCode       String?         @map("error_code") @db.VarChar(60)
+  requestId       String?         @map("request_id") @db.VarChar(100)
+
+  @@index([externalEventId])
+  @@index([loanId])
+  @@map("repayment_events")
+}
+
+model IdempotencyRecord {
+  scope              String            @db.VarChar(40)
+  key                String            @db.VarChar(100)
+  requestFingerprint String            @map("request_fingerprint") @db.Char(64)
+  status             IdempotencyStatus
+  responseStatus     Int               @map("response_status")
+  responseBody       Json              @map("response_body")
+  loanId             String?           @map("loan_id") @db.Uuid
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([scope, key])
+  @@map("idempotency_records")
+}
+
+model LedgerAccount {
+  id            String         @id @default(uuid()) @db.Uuid
+  code          String         @unique @db.VarChar(60)
+  name          String         @db.VarChar(120)
+  type          AccountType
+  normalBalance EntryDirection @map("normal_balance")
+  entries       LedgerEntry[]
+
+  @@map("ledger_accounts")
+}
+
+model LedgerTransaction {
+  id                    String                @id @default(uuid()) @db.Uuid
+  type                  LedgerTransactionType
+  loanId                String?               @map("loan_id") @db.Uuid
+  valueDate             DateTime              @map("value_date") @db.Date
+  postedAt              DateTime              @default(now()) @map("posted_at") @db.Timestamptz(3)
+  description           String                @db.VarChar(300)
+  reversesTransactionId String?               @unique @map("reverses_transaction_id") @db.Uuid
+  createdById           String?               @map("created_by") @db.Uuid
+  requestId             String?               @map("request_id") @db.VarChar(100)
+  loan                  Loan?                 @relation(fields: [loanId], references: [id])
+  entries               LedgerEntry[]
+  repayment             Repayment?
+  repaymentReversal     RepaymentReversal?
+  accrualRecords        AccrualRecord[]
+
+  @@index([loanId, postedAt])
+  @@index([type])
+  @@map("ledger_transactions")
+}
+
+model LedgerEntry {
+  id            BigInt            @id @default(autoincrement())
+  transactionId String            @map("transaction_id") @db.Uuid
+  accountId     String            @map("account_id") @db.Uuid
+  loanId        String?           @map("loan_id") @db.Uuid
+  direction     EntryDirection
+  amountPaise   BigInt            @map("amount_paise")
+  memo          String?           @db.VarChar(200)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  transaction   LedgerTransaction @relation(fields: [transactionId], references: [id])
+  account       LedgerAccount     @relation(fields: [accountId], references: [id])
+  loan          Loan?             @relation(fields: [loanId], references: [id])
+
+  @@index([transactionId])
+  @@index([loanId, accountId])
+  @@index([accountId])
+  @@map("ledger_entries")
+}
+
+/// Manager-authorised reversal of a posted repayment. Append-only. The original repayment,
+/// its allocations and its journal are never modified; this row marks them as reversed and
+/// points at the compensating REVERSAL journal. UNIQUE(repayment_id) => at most one reversal.
+model RepaymentReversal {
+  id                  String            @id @default(uuid()) @db.Uuid
+  repaymentId         String            @unique @map("repayment_id") @db.Uuid
+  loanId              String            @map("loan_id") @db.Uuid
+  ledgerTransactionId String            @unique @map("ledger_transaction_id") @db.Uuid
+  reason              String            @db.VarChar(500)
+  reopenedLoan        Boolean           @map("reopened_loan")
+  reversedById        String            @map("reversed_by") @db.Uuid
+  reversedAt          DateTime          @default(now()) @map("reversed_at") @db.Timestamptz(3)
+  requestId           String?           @map("request_id") @db.VarChar(100)
+  repayment           Repayment         @relation(fields: [repaymentId], references: [id])
+  loan                Loan              @relation(fields: [loanId], references: [id])
+  ledgerTransaction   LedgerTransaction @relation(fields: [ledgerTransactionId], references: [id])
+
+  @@index([loanId])
+  @@map("repayment_reversals")
+}
+
+/// One row per (instalment, charge type, accrual period). Contractual interest is a single
+/// period [due_date, due_date]; overdue interest / penalty periods are contiguous day ranges.
+/// A GiST exclusion constraint (migration SQL) forbids overlapping periods => no double accrual.
+model AccrualRecord {
+  id                  String              @id @default(uuid()) @db.Uuid
+  loanId              String              @map("loan_id") @db.Uuid
+  installmentId       String              @map("installment_id") @db.Uuid
+  chargeType          ChargeType          @map("charge_type")
+  periodStart         DateTime            @map("period_start") @db.Date
+  periodEnd           DateTime            @map("period_end") @db.Date
+  days                Int
+  basePaise           BigInt              @map("base_paise")
+  rateBps             Int                 @map("rate_bps")
+  amountPaise         BigInt              @map("amount_paise")
+  ledgerTransactionId String              @map("ledger_transaction_id") @db.Uuid
+  accrualRunId        String?             @map("accrual_run_id") @db.Uuid
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  loan                Loan                @relation(fields: [loanId], references: [id])
+  installment         ScheduleInstallment @relation(fields: [installmentId], references: [id])
+  ledgerTransaction   LedgerTransaction   @relation(fields: [ledgerTransactionId], references: [id])
+  accrualRun          AccrualRun?         @relation(fields: [accrualRunId], references: [id])
+
+  @@unique([installmentId, chargeType, periodEnd])
+  @@index([loanId])
+  @@map("accrual_records")
+}
+
+model AccrualRun {
+  id             String          @id @default(uuid()) @db.Uuid
+  asOfDate       DateTime        @map("as_of_date") @db.Date
+  trigger        String          @db.VarChar(20)
+  startedAt      DateTime        @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt     DateTime?       @map("finished_at") @db.Timestamptz(3)
+  loansScanned   Int             @default(0) @map("loans_scanned")
+  recordsCreated Int             @default(0) @map("records_created")
+  totalPaise     BigInt          @default(0) @map("total_paise")
+  errorCount     Int             @default(0) @map("error_count")
+  accrualRecords AccrualRecord[]
+
+  @@map("accrual_runs")
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  actorId    String?  @map("actor_id") @db.Uuid
+  actorRole  String   @map("actor_role") @db.VarChar(30)
+  action     String   @db.VarChar(60)
+  entityType String   @map("entity_type") @db.VarChar(60)
+  entityId   String   @map("entity_id") @db.VarChar(100)
+  before     Json?
+  after      Json?
+  requestId  String?  @map("request_id") @db.VarChar(100)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

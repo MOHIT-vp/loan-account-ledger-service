@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loan Account &amp; Ledger Service: one-page write-up</title>
+<style>
+  @page { size: A4; margin: 11mm 12mm; }
+  * { box-sizing: border-box; }
+  body { font: 8.6pt/1.36 "Helvetica Neue", Helvetica, Arial, sans-serif; color: #1d2430; margin: 0; }
+  h1 { font-size: 14pt; margin: 0 0 1mm; letter-spacing: -0.01em; }
+  .sub { color: #4d5868; margin: 0 0 3mm; }
+  h2 { font-size: 9.6pt; margin: 2.6mm 0 1mm; color: #0d4f6b; }
+  p { margin: 0 0 1.4mm; }
+  ul { margin: 0 0 1.4mm; padding-left: 4mm; }
+  li { margin: 0 0 0.6mm; }
+  code { font: 7.9pt Menlo, monospace; background: #eef2f5; padding: 0 0.6mm; border-radius: 1px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6mm; }
+  table { border-collapse: collapse; width: 100%; margin: 0.6mm 0 1.4mm; font-size: 8pt; }
+  td, th { border-bottom: 0.3pt solid #c9d2db; padding: 0.7mm 1mm; text-align: left; vertical-align: top; }
+  th { color: #4d5868; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .foot { margin-top: 2mm; color: #5d6878; font-size: 7.4pt; border-top: 0.3pt solid #c9d2db; padding-top: 1.2mm; }
+</style>
+</head>
+<body>
+<h1>Loan Account &amp; Ledger Service</h1>
+<p class="sub">NestJS 11 · PostgreSQL 17 · Prisma 6 API with a Next.js operations console. Synthetic data; an assignment project, not a certified or production system.</p>
+
+<div class="cols">
+<div>
+<h2>Data model and money</h2>
+<p>Borrowers, loan products, loans (product terms are copied into the loan and frozen by a trigger), persisted schedules, repayments with per-instalment allocations, reversals, accrual records and a double-entry ledger (<code>ledger_accounts</code>, <code>ledger_transactions</code>, <code>ledger_entries</code>), plus idempotency records, a delivery log and an audit trail.</p>
+<p><b>Money is integer paise</b> (<code>BIGINT</code>/<code>bigint</code>), never floats; rates are basis points. EMI and interest use decimal.js and round once per line with <b>ROUND_HALF_UP</b>; the last instalment absorbs rounding, so principal always amortises exactly (tested on 300 random loans).</p>
+<p><b>Balances are never stored.</b> Loan balances are sums of ledger entries; instalment status is derived from allocations and accruals. Deferred PostgreSQL triggers re-check at COMMIT that every journal balances and has ≥ 2 lines; posted rows cannot be updated or deleted.</p>
+
+<h2>Idempotency and concurrency</h2>
+<ul>
+<li>Every repayment needs an <code>Idempotency-Key</code>. The key and a SHA-256 payload fingerprint are inserted <b>in the same transaction</b> as the journal: same key + same payload returns the stored response; a different payload returns 409. A repeated <code>eventId</code> under another key returns the original result.</li>
+<li>All money movements lock the loan row (<code>SELECT … FOR UPDATE</code>) before reading balances, one loan per transaction, so lost updates and deadlocks cannot occur. Removing the lock makes the concurrency tests fail.</li>
+<li>Any error rolls everything back, key included, so retries after a timeout are safe.</li>
+</ul>
+
+<h2>Corrections, accrual and access</h2>
+<ul>
+<li><b>Reversal</b> (manager only, reason required): a new journal that exactly mirrors the repayment's journal, enforced by a deferred trigger. A closed loan reopens through a guarded <code>CLOSED → ACTIVE</code> transition. Nothing is edited or deleted.</li>
+<li><b>Accrual</b>: daily cron at 01:00 IST posts overdue interest and penalties after the grace period; catch-up is idempotent (unique and exclusion constraints).</li>
+<li><b>RBAC</b> by default-deny guard; every state change and every refused request is audited in the same transaction, with secrets redacted.</li>
+<li><b>Console</b>: the JWT stays server-side in an <code>httpOnly</code>, <code>SameSite=Strict</code> cookie; mutations need a CSRF header and same-origin check; the browser only formats amounts the API computed.</li>
+</ul>
+</div>
+
+<div>
+<h2>5,000-event replay (measured)</h2>
+<table>
+<tr><td>Unique repayments posted</td><td class="n">4,500</td></tr>
+<tr><td>Duplicate deliveries handled, none re-posted</td><td class="n">500</td></tr>
+<tr><td>Delayed events flagged / expected</td><td class="n">459 / 459</td></tr>
+<tr><td>Failed deliveries</td><td class="n">0</td></tr>
+<tr><td>Total debits = total credits (paise)</td><td class="n">3,223,242,120</td></tr>
+<tr><td>Unbalanced journals (of 8,957)</td><td class="n">0</td></tr>
+<tr><td>Loans reconciled</td><td class="n">200 / 200</td></tr>
+</table>
+
+<h2>Adversarial replay: 5,000 hostile requests (measured)</h2>
+<p>135 concurrency bursts (identical requests, same event under new keys, overpayment and reversal races), payoff → refusal → reopening → new payment on 30 loans, late replays after reversal, cross-loan key reuse, bad tokens, wrong roles and malformed input. Each response was predicted in advance by an independent model.</p>
+<table>
+<tr><td>Responses that differed from their prediction</td><td class="n">0 / 5,000</td></tr>
+<tr><td>Delayed-event flags matching prediction</td><td class="n">284 / 284</td></tr>
+<tr><td>Posted / reversed / reopened</td><td class="n">2,954 / 173 / 30</td></tr>
+<tr><td>Server errors or transport failures</td><td class="n">0</td></tr>
+<tr><td>Loans whose payoff and status match the model</td><td class="n">420 / 420</td></tr>
+<tr><td>Ledger balanced, loans reconciled (also after accrual)</td><td class="n">400 / 400</td></tr>
+</table>
+
+<h2>Verification (one run, 11 Dec 2026, Apple Silicon)</h2>
+<table>
+<tr><th>Suite</th><th class="n">Result</th></tr>
+<tr><td>Backend unit / integration (real PostgreSQL)</td><td class="n">42 / 56 passed</td></tr>
+<tr><td>Backend line coverage (unit + integration)</td><td class="n">92.9%</td></tr>
+<tr><td>Console component tests (Vitest)</td><td class="n">59 passed</td></tr>
+<tr><td>Browser workflows (Playwright), local and Docker</td><td class="n">7 passed, 1 skipped</td></tr>
+<tr><td>Postman via Newman, local and Docker</td><td class="n">99 / 99 assertions</td></tr>
+</table>
+
+<h2>One improvement with more time</h2>
+<p><b>Value-date accounting.</b> Delayed payments and reversals are applied at posting date, so penalties accrued before a late payment arrived stay in place. I would replay a loan's allocations and accruals from the event's value date and post the differences as adjustment journals, keeping the ledger append-only, so borrowers are never charged for the system's delay.</p>
+</div>
+</div>
+
+<p class="foot">Known limitations: posting-date policy for late events and reversals; no maker-checker for reversals; in-memory login rate limiter; no refresh tokens or password reset; overpayments are refused rather than parked; dev-tool dependencies carry npm advisories. Full details: README, docs/ and reports/ in the repository.</p>
+</body>
+</html>

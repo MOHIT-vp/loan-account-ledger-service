@@ -1,0 +1,10 @@
+node_modules
+.next
+out
+test-results
+playwright-report
+coverage
+.env
+.env.*
+!.env.example
+AGENTS.md
