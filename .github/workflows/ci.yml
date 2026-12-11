@@ -35,8 +35,8 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U loan_ledger" --health-interval 3s --health-timeout 3s --health-retries 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -50,6 +50,10 @@ jobs:
         run: npm run test:unit
       - name: Integration tests (fresh database per run)
         run: npm run test:e2e
+      - name: Migrate and seed the dev database (used by the OpenAPI export and Newman)
+        run: |
+          set -a; . ./.env; set +a
+          npx prisma migrate deploy && npm run db:seed
       - name: OpenAPI export is current and valid
         run: npm run openapi:export && npm run openapi:validate && git diff --exit-code -- docs/api-specification.json
       - name: Original 5,000-event replay
@@ -61,11 +65,10 @@ jobs:
       - name: Postman collection (Newman) against a running API
         run: |
           set -a; . ./.env; set +a
-          npx prisma migrate deploy && npm run db:seed
           node dist/src/main.js > tmp-api.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3100/api/v1/health >/dev/null && break; sleep 1; done
           npm run postman:run
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: backend-reports
@@ -83,8 +86,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -111,8 +114,8 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U loan_ledger" --health-interval 3s --health-timeout 3s --health-retries 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -127,7 +130,7 @@ jobs:
         run: scripts/run-browser-tests.sh
         env:
           PW_CHANNEL: chromium
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-traces
@@ -137,7 +140,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build API and console images
         run: |
           printf 'POSTGRES_PASSWORD=x\nJWT_SECRET=x\nSEED_LOAN_OFFICER_PASSWORD=x\nSEED_MANAGER_PASSWORD=x\nSEED_AUDITOR_PASSWORD=x\n' > .env

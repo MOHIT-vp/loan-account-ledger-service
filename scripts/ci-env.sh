@@ -6,11 +6,12 @@ cd "$(dirname "$0")/.."
 rand() { openssl rand -hex "$1"; }
 JWT=$(rand 32); OFF=$(rand 12); MGR=$(rand 12); AUD=$(rand 12)
 PG=${PGPASSWORD:?PGPASSWORD must be set to the CI database password}
-write() { # file port database
+HOST=${PGHOST:-localhost}; PORT=${PGPORT:-5432}
+write() { # file port database node_env
   cat > "$1" <<EOT
-NODE_ENV=development
+NODE_ENV=${4:-development}
 PORT=$2
-DATABASE_URL="postgresql://loan_ledger:${PG}@localhost:5432/$3?schema=public&connection_limit=20"
+DATABASE_URL="postgresql://loan_ledger:${PG}@${HOST}:${PORT}/$3?schema=public&connection_limit=20"
 JWT_SECRET=$JWT
 JWT_EXPIRES_IN_SECONDS=3600
 ACCRUAL_CRON_ENABLED=false
@@ -21,8 +22,16 @@ SEED_AUDITOR_PASSWORD=$AUD
 EOT
 }
 write .env 3100 loan_ledger_dev
-write .env.test 3199 loan_ledger_test
+write .env.test 3199 loan_ledger_test test # as locally; Next.js refuses a production build under NODE_ENV=development
 write .env.replay 3101 loan_ledger_replay
-# the dev database for the Newman run: create, migrate and seed it
-PGPASSWORD="$PG" psql -h localhost -U loan_ledger -d loan_ledger -c "CREATE DATABASE loan_ledger_dev" >/dev/null 2>&1 || true
+# Base databases, as in the README's local setup. loan_ledger_dev serves the Newman run; loan_ledger_test and
+# loan_ledger_replay are the connections from which the tests and replays CREATE their fresh per-run databases.
+# Existing databases are left alone; any other error fails the job.
+for db in loan_ledger_dev loan_ledger_test loan_ledger_replay; do
+  exists=$(PGPASSWORD="$PG" psql -h "$HOST" -p "$PORT" -U loan_ledger -d loan_ledger -tAc "SELECT 1 FROM pg_database WHERE datname = '$db'")
+  if [ "$exists" != 1 ]; then
+    PGPASSWORD="$PG" psql -h "$HOST" -p "$PORT" -U loan_ledger -d loan_ledger -v ON_ERROR_STOP=1 -qc "CREATE DATABASE $db"
+    echo "created database $db"
+  fi
+done
 echo "wrote .env, .env.test, .env.replay (secrets generated for this run)"
